@@ -167,7 +167,7 @@ Three patterns recur across the set and are worth reading once:
 
 | kind | identifiers | key mapping facts |
 |---|---|---|
-| `RepoWebhook` | `id` | `hook_id` excluded, sourced from `status.id`. `chart/assets/repowebhook.yaml` keeps `secret` (and the create-only `name`) **out of the update body**, which is what keeps the masked `********` out of the comparison; the PATCH still sends the whole `config` map. |
+| `RepoWebhook` | `id` | `hook_id` excluded, sourced from `status.id`. `chart/assets/repowebhook.yaml` keeps `secret` (and the create-only `name`) **out of the update body**, which is what keeps the masked `********` out of the comparison; the PATCH still sends the whole `config` map, the secret through an explicit `inBody: config.secret` mapping (chart 0.16.2). |
 | `OrgWebhook` | `id` | identical to `RepoWebhook`, org-scoped. Org hooks have no `test_url` (that is repository-only), so the two status lists coincide. |
 | `DeployKey` | `id` | `key_id` excluded, sourced from `status.id`. `additionalStatusFields` is server-side facts only (`url`, `verified`, `created_at`) so that the compared set under `identifiersAndStatus` contains no spec field at all. |
 | `Environment` | `name` | no server-assigned key and no create/item path split, so no `excludedSpecFields` and no `requestFieldMapping`: every verb addresses the environment by the same three spec fields. |
@@ -438,8 +438,10 @@ A CR-managed object does not share ownership of its array fields with the UI.
 
 #### The webhook secret: the CR is authoritative
 
-Because the whole `spec.config` map is forwarded on every webhook update and GitHub
-replaces `config` wholesale, the secret survives **only if the CR carries it**. Therefore:
+Because every webhook update sends the whole `spec.config` map, the secret through an explicit
+mapping, and GitHub replaces `config` wholesale, the secret survives **only if the CR carries it**.
+A chart older than 0.16.2 with oasgen-provider 1.0.1 or later drops it even then (see the
+[log](./log.md)). Therefore:
 
 - **Treat the CR as the single source of truth for the webhook secret.** Set it in
   `spec.config.secret` and never rotate it out-of-band (UI, Terraform, a secret manager) —
