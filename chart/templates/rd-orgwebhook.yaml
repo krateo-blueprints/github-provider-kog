@@ -66,6 +66,13 @@ spec:
         requestFieldMapping:
           - inPath: hook_id
             inCustomResource: status.id
+          # oasgen-provider 1.0.1 prunes the update body against the PATCH schema, which
+          # leaves config.secret out on purpose (see the asset), so without this mapping
+          # every spec edit would send config without the secret and GitHub, which replaces
+          # config wholesale, would clear it. The mapping writes it after the prune, and
+          # writes nothing when the CR has no secret.
+          - inBody: config.secret
+            inCustomResource: spec.config.secret
       - action: delete
         method: DELETE
         path: /orgs/{org}/hooks/{hook_id}

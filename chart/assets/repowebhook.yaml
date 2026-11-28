@@ -56,10 +56,12 @@ paths:
                     # under compareScope=updatable — comparing it would flag permanent,
                     # unfixable drift and PATCH the hook on every reconcile.
                     #
-                    # It is still SENT on update: the request body is assembled by top-level
-                    # key, so the whole `config` map from the spec is forwarded, secret
-                    # included. Dropping it from the update body would remove the HMAC secret,
-                    # because GitHub replaces the config object wholesale.
+                    # It is still SENT on update, through an explicit `inBody: config.secret`
+                    # mapping on the update verb in rd-repowebhook.yaml (and rd-orgwebhook.yaml).
+                    # Up to oasgen-provider 1.0.0 the whole `config` map was forwarded anyway; from
+                    # 1.0.1 the update body is pruned against this PATCH schema, so without the
+                    # mapping the secret would be dropped, and GitHub, which replaces the config
+                    # object wholesale, would clear the HMAC secret.
                     #
                     # It sits in the CR spec in clear text, and that is a deliberate trade, not an
                     # oversight. A `fieldMapping[].resolver.secretRef` COULD source it from a
