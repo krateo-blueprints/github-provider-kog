@@ -11,6 +11,35 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-11-28 — oasgen-provider 1.0.0 checked against this chart, and #919 re-measured on it
+
+Main at `fb07990` passes all three layers on 1.0.0, and nothing differs from 0.99.0: the same 32
+generated CRDs and 32 Configuration CRDs, all 32 RestDefinitions admitted (the negative control
+refused), and on kind all 32 `Ready` with all 32 controllers `Available` on rest-dynamic-controller
+1.0.0. Despite the version number, 1.0.0 changes no CRD, chart, values or schema file and keeps the
+same kubeVersion floor. It moves rest-dynamic-controller to unstructured-runtime v1.35.1, which adds a
+Debug log line when the #919 confirm finds the resource still absent (the retry that follows is
+unchanged), and it makes the REST client return an error instead of panicking if called without its
+request configuration (oasgen-provider#959). The published 1.0.0 controller binary contains a string
+from each of the two changes and the 0.99.0 binary contains neither, while a control string is
+present in both.
+
+The #919 test was run again with 0.99.0 as the reference and 1.0.0 under test, the same way as
+before (local kind, throwaway public repositories in krateo-blueprints, deleted afterwards with 404
+confirmed). On 1.0.0 the sequence matched the 0.99.0 run earlier the same day: one refused
+`POST .../labels` (`404`), a confirm `GET .../labels/l919` answered `200`, the "adopting it instead
+of creating again" line, and no further `POST`; 1 `POST` and 3 `GET`s of the label in the whole log,
+one label on GitHub, the CR `Ready`. The script's count comparison still reported a difference,
+because the 0.99.0 reference arm took a different path. There, GitHub's rename of the staging
+repository took about 1.9 s instead of about 0.9 s. The controller's confirm ran while the rename was
+in progress and was answered `404`, so it retried as designed. That `POST` was answered `422`
+(already exists) because the rename had landed in between, and the next confirm was answered `200`
+and adopted. That arm sent 2 `POST`s, both refused, and still left exactly one label and the CR
+`Ready`. This is the gap between a confirm and the `POST` after it, which a confirm cannot close:
+it can only see what exists when it runs. When the resource appears inside that gap, the cost is
+one more refused `POST`, not a duplicate, on kinds whose names GitHub keeps unique. The #919 fix is
+unchanged in 1.0.0. The transport-error strand (#901) stays open.
+
 ## 2026-11-28 — oasgen-provider 0.99.0 checked against this chart, and #919 re-measured on it
 
 Main at `0800efc` passes all three layers on 0.99.0, and nothing differs from 0.98.0. The 32
