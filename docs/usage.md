@@ -880,12 +880,15 @@ pending (`krateo.io/external-create-pending` is newer than any succeeded or fail
 Before creating again it asks whether the object already exists. When it gets no answer, it
 refuses rather than risk a second create. The `Ready` condition (`CreateOutcomeUnknown` from
 oasgen-provider 0.76.0, `Creating` before it) and the `Synced` message carry a message that
-starts with `cannot determine creation result`, and so is meant to a
-`CannotInitializeManagedResource` Warning event. On oasgen-provider 1.0.0 that event does not
-arrive for a `findby` kind whose list matched nothing: its message is 1044 characters, over the
-1024 the Kubernetes API accepts for an event, and the API rejects it every time
+starts with `cannot determine creation result`, and the controller sends the same message,
+with the error appended, as a `CannotInitializeManagedResource` Warning event. On
+oasgen-provider 1.0.0 that event does not arrive for a `findby` kind whose list matched
+nothing: the message and its error come to 1044 characters, over the 1024 the Kubernetes API
+accepts for an event, and the API rejects it every time
 ([krateo-platformops/oasgen-provider#967](https://github.com/krateo-platformops/oasgen-provider/issues/967)).
-Find these CRs with the query below, not by their events. The advice in the message depends
+Whether the event fits depends on the length of the error, so events with that reason can still
+appear for other CRs whose error is shorter; seeing some does not mean this one arrived. Find
+these CRs with the query below, not by their events. The advice in the message depends
 on the version and the kind, and the reason the check could not answer follows it:
 
 | oasgen-provider | what the message says to do |
@@ -960,8 +963,8 @@ What happens next depends on how the kind is read:
     starts as above and ends *"existence check: findby listed successfully but no item
     matched the resource's identifiers…"*. The Warning event meant for it is
     `CannotInitializeManagedResource`, which on 1.0.0 the Kubernetes API rejects as too long
-    (see above): the only Warning event such a CR shows is the create's own
-    `CannotCreateExternalResource`, once. Recover it as below.
+    (see above). On a `PullRequest` measured in this state the only Warning event was the
+    create's own `CannotCreateExternalResource`, once. Recover it as below.
   - **0.77.0 only: the CR shows `Ready=False/Creating`**, and `Synced` says *"a create is
     pending: its outcome could not be determined on this pass and is checked again"*, with a
     `CreateOutcomePending` Warning event instead. It retries forever and asks for no action.
@@ -1004,7 +1007,8 @@ What happens next depends on how the kind is read:
     CR stayed there for the 32 minutes it was watched, 26 of them with the fake answering every
     request normally. Each resync listed the pull requests, matched nothing and sent no create.
     **`kubectl delete` did not complete:** after 300 s the CR was still there, with its
-    finalizer and the pending annotation, so deleting the CR does not get it out of this state.
+    finalizer and the pending annotation, so deleting the CR did not get it out of this state
+    within 5 minutes (a longer wait was not measured).
     Its events were one `CannotCreateExternalResource` Warning (`Post ...: EOF`) and nothing
     describing the stuck state.
   - **The fake stored the pull request before dropping the answer:** the next existence check
