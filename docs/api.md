@@ -567,8 +567,9 @@ above). The whole-value hazard and the sub-controls still left unmodelled are in
   update.
 - **Webhook secrets are never read back.** `GET .../hooks/{hook_id}` echoes
   `config.secret` as the literal `********`. Both webhook assets keep `secret` out of the
-  *update body* so it is never compared, while the PATCH still **sends** it — the request
-  body is assembled by top-level key, so the whole `config` map rides along. That matters:
+  *update body* so it is never compared, while the PATCH still **sends** it, through an explicit
+  `inBody: config.secret` mapping on the update verb (chart 0.16.2; before oasgen-provider 1.0.1 the
+  whole `config` map rode along anyway). That matters:
   GitHub replaces `config` wholesale, and a PATCH omitting the secret would silently remove
   the webhook's HMAC signing. The CR is therefore **authoritative** for the secret — a value
   set out-of-band is cleared on the next `config` PATCH; see [configuration → Updates send

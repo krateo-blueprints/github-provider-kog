@@ -484,7 +484,8 @@ spec:
   so treat `RepoWebhook` / `OrgWebhook` CRs as sensitive — or leave it out and verify
   deliveries another way. The CR is **authoritative**: a secret set out-of-band (UI,
   Terraform) is cleared on the next config update, because the whole `config` map is re-sent
-  and GitHub replaces it wholesale. Set it in `spec.config.secret` and do not rotate it
+  and GitHub replaces it wholesale (the secret itself goes through an explicit mapping from chart
+  0.16.2; with an older chart, oasgen-provider 1.0.1 and later drop it even when the CR carries it). Set it in `spec.config.secret` and do not rotate it
   elsewhere.
 - **These kinds own their object/array fields wholesale.** For `RepoRuleset`, `OrgRuleset`,
   `BranchProtection`, `RepoWebhook` and `OrgWebhook`, an update re-sends the *whole* value of
