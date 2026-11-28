@@ -11,6 +11,26 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-11-28 — A `PullRequest` stuck after a lost create, measured on oasgen-provider 1.0.0
+
+oasgen-provider#901 (a CR whose create got no answer can stay stuck) is scheduled for 1.1.0, and
+this run records its behaviour before the fix. Local kind cluster, oasgen-provider 1.0.0, this
+chart from `47f520c` with `kinds: [PullRequest]` and `githubBaseUrl` pointed at a fake GitHub
+API in the cluster. No real GitHub and no real token. The fake's pull-request list answered
+normally, and it read each create and closed the connection without replying, which the
+controller treats as an unknown outcome. When the fake created nothing, the CR reached
+`CreateOutcomeUnknown` 16 s after its one create and stayed there for 32 minutes, 26 of them
+with the fake answering normally; it sent no second create, and `kubectl delete` had not
+completed after 300 s, with the finalizer and the pending annotation still on the CR. When the
+fake stored the pull request before dropping the answer, the next existence check found it and
+the CR was `Ready=True` 15 s after the create, with no second create, and it deleted in 0.3 s.
+Kubernetes rejected the stuck CR's `CannotInitializeManagedResource` Warning event as longer
+than 1024 characters (1044), so the only Warning it showed was the create's own
+`CannotCreateExternalResource` (oasgen-provider#967). docs/usage.md now says so under "A CR
+stuck after an unknown create". A first run the same afternoon is not counted: the fake stopped
+answering 20 minutes in, so its later states and its delete results measured the fake, not the
+controller.
+
 ## 2026-11-28 — oasgen-provider 1.0.0 checked against this chart, and #919 re-measured on it
 
 Main at `fb07990` passes all three layers on 1.0.0, and nothing differs from 0.99.0: the same 32

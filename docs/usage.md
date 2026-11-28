@@ -879,15 +879,22 @@ no create was ever recorded as successful. The controller found the CR's create 
 pending (`krateo.io/external-create-pending` is newer than any succeeded or failed marker).
 Before creating again it asks whether the object already exists. When it gets no answer, it
 refuses rather than risk a second create. The `Ready` condition (`CreateOutcomeUnknown` from
-oasgen-provider 0.76.0, `Creating` before it), the `Synced` message and a
-`CannotInitializeManagedResource` Warning event all carry a message that starts with
-`cannot determine creation result`. The advice in it depends on the version and the kind, and
-the reason the check could not answer follows it:
+oasgen-provider 0.76.0, `Creating` before it) and the `Synced` message carry a message that
+starts with `cannot determine creation result`, and the controller sends the same message,
+with the error appended, as a `CannotInitializeManagedResource` Warning event. On
+oasgen-provider 1.0.0 that event does not arrive for a `findby` kind whose list matched
+nothing: the message and its error come to 1044 characters, over the 1024 the Kubernetes API
+accepts for an event, and the API rejects it every time
+([krateo-platformops/oasgen-provider#967](https://github.com/krateo-platformops/oasgen-provider/issues/967)).
+Whether the event fits depends on the length of the error, so events with that reason can still
+appear for other CRs whose error is shorter; seeing some does not mean this one arrived. Find
+these CRs with the query below, not by their events. The advice in the message depends
+on the version and the kind, and the reason the check could not answer follows it:
 
 | oasgen-provider | what the message says to do |
 |---|---|
 | up to 0.82.0 | remove the `krateo.io/external-create-pending` annotation "if it is safe to proceed" |
-| 0.83.0 and later | it clears by itself once the check answers; remove the annotation only if it never can, "after verifying whether the external resource exists". From 0.91.1: "only after verifying that the external resource does NOT exist", because removing it sends a create at once |
+| 0.83.0 and later | it clears by itself once the check answers; remove the annotation only if it never can, "after verifying whether the external resource exists". From 0.91.1: "only after verifying that the external resource does NOT exist", because removing it sends a create at once. On a `findby` kind whose object was never created the check never answers, so it does not clear by itself (see below) |
 | 0.86.0 and later, on the 14 kinds listed below | "cannot determine creation result, and never will": verify by hand whether the resource exists "and then remove" the annotation, or delete the CR and keep the resource |
 
 **Do not follow the last one as written.** It does not say what to do when the resource does
@@ -954,8 +961,10 @@ What happens next depends on how the kind is read:
   own. The outcome depends on the oasgen-provider version:
   - **up to 0.76.0, and from 0.78.0:** the CR stops at `CreateOutcomeUnknown`. The message
     starts as above and ends *"existence check: findby listed successfully but no item
-    matched the resource's identifiers…"*. The Warning event is
-    `CannotInitializeManagedResource`. Recover it as below.
+    matched the resource's identifiers…"*. The Warning event meant for it is
+    `CannotInitializeManagedResource`, which on 1.0.0 the Kubernetes API rejects as too long
+    (see above). On a `PullRequest` measured in this state the only Warning event was the
+    create's own `CannotCreateExternalResource`, once. Recover it as below.
   - **0.77.0 only: the CR shows `Ready=False/Creating`**, and `Synced` says *"a create is
     pending: its outcome could not be determined on this pass and is checked again"*, with a
     `CreateOutcomePending` Warning event instead. It retries forever and asks for no action.
@@ -988,6 +997,28 @@ What happens next depends on how the kind is read:
   recovery step was tried for `Collaborator`. `UserRepository` was not measured: its create
   (`POST /user/repos`) has no repository in the path to make fail, so the stuck state cannot
   be produced without a proxy. It takes the same path in the code.
+
+  Measured again on kind on 2026-11-28 with `PullRequest` on oasgen-provider 1.0.0, this time
+  with a create whose answer was lost, which is how this state is reached from 0.84.0. No
+  proxy and no real GitHub: the chart's `githubBaseUrl` pointed at a fake GitHub API inside the
+  cluster, whose pull-request list answered normally and which read each create and closed the
+  connection without replying. Two CRs:
+  - **The fake created nothing:** one create, then `CreateOutcomeUnknown` 16 s later, and the
+    CR stayed there for the 32 minutes it was watched, 26 of them with the fake answering every
+    request normally. Each resync listed the pull requests, matched nothing and sent no create.
+    **`kubectl delete` did not complete:** after 300 s the CR was still there, with its
+    finalizer and the pending annotation, so deleting the CR did not get it out of this state
+    within 5 minutes (a longer wait was not measured).
+    Its events were one `CannotCreateExternalResource` Warning (`Post ...: EOF`) and nothing
+    describing the stuck state.
+  - **The fake stored the pull request before dropping the answer:** the next existence check
+    found it, the controller logged "Recovered from incomplete external create" and the CR was
+    `Ready=True` 15 s after the create, with no second create. Deleting it took 0.3 s. So a
+    `findby` kind does recover when the object exists; it is stuck only when the object was
+    never created.
+
+  The two CRs are the same kind with the same delete path (no delete verb), so the difference
+  in deletion comes only from whether the existence check could find the object.
 - **Server-assigned identifier and no `findby`:** until the identifier is on status, the
   question has no answer, so the CR waits indefinitely at `CreateOutcomeUnknown`.
   [configuration](configuration.md) lists those kinds under *Server-assigned identifiers*;
