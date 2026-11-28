@@ -48,8 +48,8 @@ paths:
                       default: "0"
                     # WRITE-ONLY IN PRACTICE — GET returns "********" (the org-hook schema's own
                     # example). Kept OUT of the update body below so compareScope=updatable
-                    # never compares it; still forwarded on update, because the request body is
-                    # assembled by top-level key and the whole `config` map goes with it. See
+                    # never compares it; still sent on update, through an explicit `inBody:
+                    # config.secret` mapping on the update verb in rd-orgwebhook.yaml. See
                     # assets/repowebhook.yaml for the full reasoning, which is identical here.
                     secret:
                       type: string

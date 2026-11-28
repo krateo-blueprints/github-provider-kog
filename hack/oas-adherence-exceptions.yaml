@@ -298,7 +298,7 @@ exceptions:
   fields:
   - config.secret
   reason: GET masks the secret as "********", so as a compared field it is permanent, unfixable drift. It is still
-    sent on update, because the whole `config` map is forwarded. chart/assets/repowebhook.yaml
+    sent on update, through an explicit inBody mapping on the update verb. chart/assets/repowebhook.yaml
 - row: new
   category: C
   kind: OrgWebhook
