@@ -11,6 +11,31 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-11-28 — Webhook secrets are sent on update through an explicit mapping (oasgen-provider 1.0.1)
+
+oasgen-provider 1.0.1 (#963) prunes an update request body against the update operation's schema.
+`RepoWebhook` and `OrgWebhook` leave `config.secret` out of their PATCH schema on purpose: GitHub
+masks the secret as `********` on read, so comparing it would report drift that can never settle.
+Until 1.0.0 the secret was still sent, because the whole `config` map went with the update. From
+1.0.1 it is pruned, and GitHub replaces a hook's `config` wholesale, so every spec edit cleared
+the HMAC secret. A census of all 32 kinds with oasgen-provider's `prune-census` (#969), run
+against the CRDs 1.0.1 generates from this chart, found these two the only kinds affected: 27
+kinds have an update verb, and 25 of them lose nothing. oasgen-provider has retracted 1.0.1 for
+this (#971). Both kinds now map `config.secret` from `spec.config.secret` explicitly on the update
+verb; oasgen applies explicit mappings after the prune, and a mapping whose source is absent
+writes nothing, so a hook without a secret stays expressible.
+
+Measured on kind the same evening with a throwaway private repository in krateo-blueprints,
+deleted afterwards (404 confirmed). Each arm created a `RepoWebhook` through the controller, pinged
+it, changed its `events` through the CR (so the controller sent a PATCH), and pinged it again; the
+evidence is the `X-Hub-Signature-256` GitHub recorded on each ping, checked against the secret.
+On 1.0.0 with the previous chart the hook stayed signed with its secret after the edit. On 1.0.1
+with the previous chart it was unsigned after the edit, and GitHub's own read of the hook showed
+no secret. On 1.0.1 with this change it stayed signed with the same secret. With no secret in the
+CR it was unsigned before and after, and the CR reported `Synced=True` with no controller error.
+`OrgWebhook` takes the same mapping but was not measured, because the test is limited to
+repository-level writes.
+
 ## 2026-11-28 — A `PullRequest` stuck after a lost create, measured on oasgen-provider 1.0.0
 
 oasgen-provider#901 (a CR whose create got no answer can stay stuck) is scheduled for 1.1.0, and
