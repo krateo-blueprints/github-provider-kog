@@ -11,6 +11,50 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-11-29 — oasgen-provider 1.2.0 and 1.3.0 checked; the findby kinds do not declare authoritative absence
+
+Main passes all three layers on 1.2.0 and on 1.3.0. The generated CRDs are the same as on 1.1.0
+(0 whole-object differences, the control present), all 32 RestDefinitions are admitted with the
+negative control refused, and on kind all 32 RDs are `Ready` with all 32 controllers `Available`,
+on rest-dynamic-controller 1.2.0 and 1.3.0 respectively. The RestDefinition conditions are
+identical to 1.1.0.
+
+From 1.2.0 each of the 5 render warnings carries a code. `PropertyMismatch` is on
+ActionsVariableOrg, ActionsVariableRepo and EnvironmentVariable, at the root of the create
+response, which GitHub declares as an empty object; `TypeMismatch` is on RepoContent's `content`,
+twice. In 1.3.0 the first three become `ResponseHasNoProperties` (oasgen-provider#1000), with the
+message text unchanged, so a check can tell this harmless shape from a real mismatch. The
+update-prune census is unchanged on both versions: of 27 kinds with an update verb, only
+`RepoWebhook` and `OrgWebhook` lose `config.secret`, which this chart maps back explicitly from
+0.16.2.
+
+**Authoritative absence.** 1.2.0 adds the optional RestDefinition block
+`spec.resource.absenceIsAuthoritative`. With it, a findby kind declares that a successful lookup
+matching nothing means the object is absent, so a CR stuck after a lost create can be deleted
+after a declared window. This chart declares it on none of its three findby kinds, because each
+can stop matching an object that still exists. Measured on 2026-11-29 with direct GitHub API calls
+on throwaway private repositories, deleted afterwards (404 confirmed), using each kind's findby
+request copied exactly:
+- **PullRequest:** after its base was changed, the lookup on (head, old base) found nothing on 13
+  checks over 60 s, while the PR still existed; looking up the new base found it. After the PR was
+  closed, the open-only lookup found nothing on 13 checks, while a lookup of closed PRs found it.
+- **UserRepository:** after a rename, the lookup on the old name found nothing on 13 checks over
+  65 s, while the new name was listed from 1.7 s after the rename; renaming back restored the
+  match. A direct GET on the old name is redirected by GitHub to the renamed repository, so the
+  get verb follows a rename and the findby does not. Transfer to another owner was not measured.
+- **Collaborator:** not measured. A PUT for a user outside the organization answers 201 with an
+  invitation, and an invitation is not in the `affiliation=direct` list the findby reads.
+
+In this run GitHub listed a newly created repository on the first lookup, within 1 s of the
+create. That is a single sample, not a bound.
+
+**The stuck-CR test, unchanged.** On 1.2.0 and 1.3.0, with the same fake GitHub API as the
+2026-11-28 measurement, the `PullRequest` whose pull request was never created still stops at
+`CreateOutcomeUnknown` within 16 s and stays there, and its `kubectl delete` still does not
+complete within 300 s. The one whose pull request existed is adopted, and its delete takes 0.2 s.
+The stuck CR's `CannotInitializeManagedResource` events are 979 bytes, none rejected and none
+truncated.
+
 ## 2026-11-29 — oasgen-provider 1.1.0 checked against this chart
 
 Main passes all three layers on 1.1.0, and nothing differs from 1.0.1: the same 32 generated CRDs
