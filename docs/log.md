@@ -11,6 +11,23 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-11-29 — oasgen-provider 1.1.0 checked against this chart
+
+Main passes all three layers on 1.1.0, and nothing differs from 1.0.1: the same 32 generated CRDs
+and 32 Configuration CRDs (0 whole-object differences, the control present), all 32 RestDefinitions
+admitted with the negative control refused, and on kind all 32 `Ready` with all 32 controllers
+`Available` on rest-dynamic-controller 1.1.0. The `oasgen-provider-crds` chart renders the same
+RestDefinition CRD as 1.0.1. The census of the update prune (oasgen-provider's `prune-census`, run
+against the CRDs 1.1.0 generates) is unchanged: of 27 kinds with an update verb (16 `PATCH`, 11
+`PUT`), only `RepoWebhook` and `OrgWebhook` lose a field, `config.secret`, which this chart sends
+through its explicit mapping from 0.16.2. 1.1.0 does not carry the fix for a CR stuck after a lost
+create (oasgen-provider#901). It does shorten the error behind the stuck CR's
+`CannotInitializeManagedResource` Warning event (oasgen-provider#967): with the same fake GitHub API
+as the 2026-11-28 measurement, the stuck `PullRequest` now shows that event on each check, 979 bytes
+and no longer rejected by the Kubernetes API, where on 1.0.0 every one was rejected. The CR is still
+stuck and its `kubectl delete` still did not complete within 300 s; the CR whose pull request
+existed was adopted and deleted in 0.2 s, as before.
+
 ## 2026-11-28 — Webhook secrets are sent on update through an explicit mapping (oasgen-provider 1.0.1)
 
 oasgen-provider 1.0.1 (#963) prunes an update request body against the update operation's schema.
