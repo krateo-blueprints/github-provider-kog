@@ -884,8 +884,9 @@ oasgen-provider 0.76.0, `Creating` before it) and the `Synced` message carry a m
 starts with `cannot determine creation result`, and the controller sends the same message,
 with the error appended, as a `CannotInitializeManagedResource` Warning event. On
 oasgen-provider 1.0.0 that event does not arrive for a `findby` kind whose list matched
-nothing: the message and its error come to 1044 characters, over the 1024 the Kubernetes API
-accepts for an event, and the API rejects it every time
+nothing: the message and its error come to 1044 characters, over the 1024 bytes the Kubernetes API
+accepts for an event, and the API rejects it every time. From 1.1.0 the error is shorter and the
+event arrives (979 bytes, measured on `PullRequest`)
 ([krateo-platformops/oasgen-provider#967](https://github.com/krateo-platformops/oasgen-provider/issues/967)).
 Whether the event fits depends on the length of the error, so events with that reason can still
 appear for other CRs whose error is shorter; seeing some does not mean this one arrived. Find
@@ -964,8 +965,9 @@ What happens next depends on how the kind is read:
     starts as above and ends *"existence check: findby listed successfully but no item
     matched the resource's identifiers…"*. The Warning event meant for it is
     `CannotInitializeManagedResource`, which on 1.0.0 the Kubernetes API rejects as too long
-    (see above). On a `PullRequest` measured in this state the only Warning event was the
-    create's own `CannotCreateExternalResource`, once. Recover it as below.
+    (see above). On a `PullRequest` measured in this state on 1.0.0 the only Warning event was the
+    create's own `CannotCreateExternalResource`, once; on 1.1.0 the `CannotInitializeManagedResource`
+    event arrives on each check. Recover it as below.
   - **0.77.0 only: the CR shows `Ready=False/Creating`**, and `Synced` says *"a create is
     pending: its outcome could not be determined on this pass and is checked again"*, with a
     `CreateOutcomePending` Warning event instead. It retries forever and asks for no action.
@@ -1028,7 +1030,7 @@ What happens next depends on how the kind is read:
 
   From oasgen-provider 0.86.0 each RestDefinition says in advance which group it is in, with
   an `ExistenceAnswerable` condition. On this chart it is `False` on these 14 kinds, measured
-  on kind on 0.87.0 through 0.90.0 (2026-11-22), on 0.91.1 (2026-11-23), on 0.92.0 (2026-11-24), on 0.93.0 to 0.97.0 (2026-11-25), and on 0.98.0, 0.99.0 and 1.0.0 (2026-11-28); `True` on the other 18:
+  on kind on 0.87.0 through 0.90.0 (2026-11-22), on 0.91.1 (2026-11-23), on 0.92.0 (2026-11-24), on 0.93.0 to 0.97.0 (2026-11-25), on 0.98.0, 0.99.0 and 1.0.0 (2026-11-28), and on 1.1.0 (2026-11-29); `True` on the other 18:
 
   | kind | GET parameter | mapped from | correct? |
   |---|---|---|---|
