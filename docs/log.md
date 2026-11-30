@@ -25,8 +25,8 @@ create-outcome annotation: the state a lost create answer leaves.
   beginning "cannot determine creation result, and never will", from the first pass and on every
   one of 33 snapshots over 8 minutes. It never showed `CreateOutcomeUnresolved` and there was no
   escalation event. On delete it was gone within 10 s, with one
-  `ExternalResourceKeptExistenceUnanswerable` Warning event; no request was sent (GitHub was
-  unreachable anyway).
+  `ExternalResourceKeptExistenceUnanswerable` Warning event, which says the finalizer was released
+  without a delete. GitHub was unreachable, so requests were not observed.
 - `Milestone` (also one of the 14): on the first pass the controller could not yet read the
   credential Secret (a permissions race right after install: `secrets "gh-token" is forbidden`),
   and that pass reported `CreateOutcomeUnresolved` with one Warning event. About 3 minutes later
