@@ -11,6 +11,38 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-11-30 — oasgen-provider 1.4.0 checked; a blocked delete now reports why
+
+Main (83a06bb) passes all three layers on oasgen-provider 1.4.0 (tag ca6f903, with
+rest-dynamic-controller on unstructured-runtime v1.38.1). The generated CRDs are the same as on
+1.3.0 (0 whole-object differences), all 32 RestDefinitions are admitted, and on kind all 32 RDs
+are `Ready` with all 32 controllers `Available`. The 5 render warnings are unchanged from 1.3.0:
+3 `ResponseHasNoProperties` (ActionsVariableOrg, ActionsVariableRepo, EnvironmentVariable) and 2
+`TypeMismatch` on RepoContent's `content`. `ExistenceAnswerable` is unchanged: `False` on the same
+14 kinds, `True` on 18. This is expected, since 1.4.0 changes only rest-dynamic-controller;
+oasgen-provider and the chart templates have no changes. The update-prune census is unchanged too:
+of 27 kinds with an update verb, only `RepoWebhook` and `OrgWebhook` lose `config.secret`, which
+this chart maps back explicitly from 0.16.2.
+
+**The stuck-create test.** A `PullRequest` whose create got no HTTP response, on a fake GitHub API
+on kind (oasgen-provider#901, #140). On 1.3.0 the CR stayed at `Ready=False/CreateOutcomeUnknown`
+through a blocked delete. On 1.4.0:
+- It read `CreateOutcomeUnknown` within 15 s, then `CreateOutcomeUnresolved` when the
+  create-pending marker was 16m51s old. The default bound is 15 minutes; the check happens on the
+  next resync after that. That came with one Warning event and one controller log line.
+- When the CR was deleted it read `DeletionWaitsOnCreateOutcome` within a second, again with one
+  Warning event and one log line. The delete stayed blocked for the full 300 s probe with the
+  finalizer kept, as it should: whether the pull request exists is still unknown.
+- The control CR, whose create did reach the fake, adopted the pull request and deleted in 0.1 s,
+  with no escalation.
+- Both new event messages fit the apiserver's 1024-byte limit as built (1024 bytes each, no
+  truncation marker, no clamp warning in the log).
+
+The 15-minute bound is not a chart key. It can be set through oasgen-provider's `rdc.env` map as
+`REST_CONTROLLER_CREATE_OUTCOME_UNRESOLVED_AFTER` (a Go duration such as `30m`). An unparseable
+value silently falls back to 15 minutes; the controller's `Starting.` log line shows the configured
+value (0 when unset) and the escalation log line shows the bound in force.
+
 ## 2026-11-29 — oasgen-provider 1.2.0 and 1.3.0 checked; the findby kinds do not declare authoritative absence
 
 Main passes all three layers on 1.2.0 and on 1.3.0. The generated CRDs are the same as on 1.1.0
