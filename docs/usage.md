@@ -1043,10 +1043,12 @@ What happens next depends on how the kind is read:
   `REST_CONTROLLER_CREATE_OUTCOME_UNRESOLVED_AFTER`, a Go duration such as `30m`. An unparseable
   value falls back to 15 minutes without a message. The controller's `Starting.` log line shows
   the configured value (0 when unset), and the escalation log line shows the bound in force.
-  This applies only where the existence check can answer but has not yet: in the controller
-  source (unstructured-runtime v1.38.1, `worker.go`) a CR whose existence check can never answer,
-  the case in the next item, takes its own branch first and does not escalate. That branch was
-  not measured on 1.4.0.
+  This applies only where the existence check can answer. For the 14 kinds in the next item the
+  CR stays at `CreateOutcomeUnknown` with "and never will" and does not escalate (measured on
+  1.4.0 with `Issue` and `Milestone`). The exception is while the controller cannot read the
+  credential Secret: then it reports `CreateOutcomeUnresolved` until it can, and goes back to
+  `CreateOutcomeUnknown` on the first pass that reads it (measured once, on `Milestone`, through
+  a permissions race right after install).
   Measured on kind on 1.4.0 (2026-11-30) with `PullRequest` and the same fake GitHub API as on
   2026-11-28; the measurements are in [the log](log.md).
 - **Server-assigned identifier and no `findby`:** until the identifier is on status, the
@@ -1146,7 +1148,10 @@ create had been sent.
 | `Label` (control: read by name, GitHub unreachable) | still there after 5 minutes | still there after 5 minutes |
 
 The `Label` row is intended: its existence can be read once GitHub answers, so deletion waits.
-The branch was added in 0.86.0 and has been measured on 0.91.1.
+The branch was added in 0.86.0 and has been measured on 0.91.1 and on 1.4.0 (2026-11-30):
+`Issue` and `Milestone` were released within 10 s with the event, and `Label` was still waiting
+after 5 minutes, now showing `DeletionWaitsOnCreateOutcome`. A delete while the controller cannot
+read the credential Secret was not measured.
 
 To trace what a kind's controller does against GitHub, set the opt-in
 `krateo.io/connector-verbose: "true"` annotation on a single CR and read that kind's own
