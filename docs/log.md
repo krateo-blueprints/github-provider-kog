@@ -11,6 +11,42 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-11-30 — Collaborator and UserRepository match case-insensitively (oasgen-provider 1.5.0)
+
+`identifierComparison: caseFold` is set on the findby verb of `Collaborator` (`login`) and
+`UserRepository` (`name`). `PullRequest` (`head`, `base`) stays `exact`.
+
+**Why these two.** Read-only GETs, 2026-11-30: `GET /users/OcToCaT` returns login `octocat`;
+`GET /repos/KRATEO-BLUEPRINTS/GitHub-Provider-KOG` answers 200 with name `github-provider-kog`. Branch
+names are case-sensitive: `GET .../branches/MAIN` and `.../git/ref/heads/MAIN` answer 404, and the pull
+filters match exactly (`head=` with an upper-cased ref 0 results, `base=MAIN` 0, `base=main` 5).
+Write probe on a throwaway private repository (since deleted, 404 confirmed), from an org-admin
+member account: `PUT .../collaborators/<an org member's login in mixed case>` 204 and the direct list then shows the canonical lowercase login; a second
+PUT with `push` 204 (the role change was not observable, as that account is an org admin and read
+`admin` throughout); a `GET` on that path 204; `DELETE` 204 and the list empty. So GitHub
+resolves a mixed-case login on the write paths.
+
+**Semantics.** oasgen 1.5.0 compares the declared identifier paths with `strings.EqualFold` in the findby
+match and also in drift comparison. Its 1.5.0 CRD description says "never drift detection", which is
+wrong and is fixed in 1.5.1 (oasgen-provider#1021). `UserRepository` addresses get,
+update and delete by `status.name` because of its explicit `requestFieldMapping` entries (spec is applied
+to path parameters first), so its writes use GitHub's spelling. `Collaborator` has no such mapping, so its
+CR spelling travels in PUT and DELETE, which GitHub accepts.
+
+**Kind test**, fake GitHub, fake token, kind `kog-casefold`; harness outside the repo. CRs: `UserRepository`
+`Kog-Probe` and `Collaborator` `OcToCaT` (fake holds `kog-probe` and `octocat`).
+- oasgen 1.5.0, chart main (exact): `UserRepository` made 12 `POST /user/repos` (each 422) in 4 minutes,
+  never Ready, 0 requests to `/repos/probe-owner/kog-probe`; `Collaborator` made 18 PUTs, never Ready.
+- oasgen 1.5.0, helm upgrade to this change: both RestDefinitions store `caseFold`. `UserRepository` Ready
+  by adoption with 0 POSTs and `status.name` `kog-probe`; `Collaborator` Ready with 0 PUTs; no PATCH. On
+  delete: `DELETE /repos/probe-owner/kog-probe` and `DELETE .../collaborators/OcToCaT` (CR casing), and
+  both CRs gone. One expectation failed as written: no GET of the repository was seen in the 90 s after
+  Ready, because no reconcile ran in that window (the resync is longer); the get, keyed on `status.name`,
+  was seen only in the delete phase (404 then DELETE 204).
+- oasgen 1.4.0 with this change: `helm install` succeeds, `identifierComparison` is absent from the stored
+  RestDefinitions (dropped by the API server), and behaviour equals exact: 12 POSTs, 18 PUTs, neither kind
+  Ready. So the chart floor stays 0.76.0; the behaviour needs 1.5.0.
+
 ## 2026-11-30 — On 1.4.0 the 14 unanswerable kinds keep CreateOutcomeUnknown, once the credential is readable
 
 Measured on kind with chart main (83a06bb, kinds `Issue`, `Milestone` and `Label` only) and

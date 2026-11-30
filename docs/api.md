@@ -141,7 +141,7 @@ authoring one are written out in full below the tables.
 | kind | verbs | identifiers | `compareScope` | status |
 |---|---|---|---|---|
 | `Repository` | create `POST /orgs/{org}/repos`; get/update/delete `GET`/`PATCH`/`DELETE /repos/{org}/{name}` with `name` from `status.name` (the name GitHub assigned). **Deleting the CR deletes the repository**; annotate it `krateo.io/deletion-policy: orphan` to keep the repository ([usage](./usage.md#keeping-a-repository-when-its-cr-is-deleted)) | `name` | `updatable` | `id`, `node_id`, `full_name`, `html_url`, `clone_url`, `ssh_url`, `default_branch` |
-| `UserRepository` | create `POST /user/repos`; get/update/delete `GET`/`PATCH`/`DELETE /repos/{owner}/{name}` with `owner` from `status.owner.login` and `name` from `status.name`; **findby** `GET /user/repos?affiliation=owner` (paginated) before status exists. **Deleting the CR deletes the repository**, an adopted one included; annotate it `krateo.io/deletion-policy: orphan` to keep it | `name` | `updatable` | `owner.login`, `id`, `node_id`, `full_name`, `html_url`, `clone_url`, `ssh_url`, `default_branch` |
+| `UserRepository` | create `POST /user/repos`; get/update/delete `GET`/`PATCH`/`DELETE /repos/{owner}/{name}` with `owner` from `status.owner.login` and `name` from `status.name`; **findby** `GET /user/repos?affiliation=owner` (paginated, `name` matched case-insensitively with `identifierComparison: caseFold` from oasgen-provider 1.5.0) before status exists. **Deleting the CR deletes the repository**, an adopted one included; annotate it `krateo.io/deletion-policy: orphan` to keep it | `name` | `updatable` | `owner.login`, `id`, `node_id`, `full_name`, `html_url`, `clone_url`, `ssh_url`, `default_branch` |
 
 ### `Repository` — create the destination repository
 
@@ -262,6 +262,7 @@ Two further properties of the observe path:
   `affiliation=direct` is the only view that reports the repository-level grant this CR
   owns. The findby walks every page via the `pageNumber` pagination strategy (short-page
   termination), so a repository with more than 100 direct collaborators is observed in full.
+- The findby matches `login` **case-insensitively** (`identifierComparison: caseFold`, oasgen-provider ≥ 1.5.0; exact below it). GitHub lists the canonical spelling (`OcToCaT` is `octocat`), so a CR spelling the login in another case is adopted instead of re-issuing the PUT every reconcile. The CR's own spelling still travels in the `{login}` of PUT and DELETE, which GitHub accepts.
 - Adding a user who is **not** an organization member creates a repository
   **invitation** (201), and an invitee is not a collaborator until they accept — so the
   CR stays not-Ready and re-issues the PUT each reconcile until then. GitHub caps
