@@ -21,8 +21,16 @@ commit, the squash commit or the last rebased commit, by merge method. Consumers
 `merged == true`. Like `merged` and `merged_at` it is a scalar on every response, never a spec field,
 so it never enters drift or an update body, and the four identical `responseTransform` copies are
 unchanged (they patch `head`/`base` only). It refreshes only while the CR keeps being observed.
-Declared as a plain string, no `nullable` and no `default`, the way `merged_at` is. Verified on kind
-with a fake GitHub (harness outside the repo).
+Declared as a plain string, no `nullable` and no `default`, the way `merged_at` is.
+
+Measured on kind with oasgen-provider 1.7.0 and a fake GitHub (no real token; the harness is outside the
+repo). The CRD types `status.merge_commit_sha` as string. Phase 1 (open, sha null): Ready=True with
+`status.number` 7, Synced never False, and none of the 4 snapshots carries the field (the null is
+tolerated). Phase 2 (open, test sha): `status.merge_commit_sha` equals the test sha. Phase 3 (merged):
+`merged` true, `merged_at` set, `merge_commit_sha` equals the merge sha. 0 PATCH requests in all three
+phases, so the field is status-only. Two harness lines (phase-1 absence and `merged_at` value) read a
+pretty-printed capture wrongly with `tail -n 1`; read again with `jq -s` from the same capture they
+give the values above.
 
 ## 2026-11-30 — oasgen-provider 1.5.2: an unanswerable kind no longer escalates when its credential cannot be read
 
