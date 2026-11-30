@@ -123,7 +123,7 @@ authoring one are written out in full below the tables.
 | `Label` | create `POST /repos/{owner}/{repo}/labels`; get/update/delete `GET`/`PATCH`/`DELETE .../labels/{name}` | `name` | `updatable` | `id`, `node_id`, `url`, `default` |
 | `Milestone` | create `POST /repos/{owner}/{repo}/milestones`; get/update/delete `GET`/`PATCH`/`DELETE .../milestones/{milestone_number}` | `number` | `updatable` | `number`, `id`, `node_id`, `html_url`, `state`, `due_on`, `open_issues`, `closed_issues` |
 | `Issue` | create `POST /repos/{owner}/{repo}/issues`; get/update `GET`/`PATCH .../issues/{issue_number}` — **no delete verb** | `number` | `updatable` | `number`, `id`, `node_id`, `html_url`, `state`, `comments` |
-| `PullRequest` | create `POST /repos/{owner}/{repo}/pulls`; get/update `GET`/`PATCH .../pulls/{pull_number}` — **no delete verb**; the get verb carries a `responseTransform` | `number` | `updatable` | `number`, `html_url`, `state` |
+| `PullRequest` | create `POST /repos/{owner}/{repo}/pulls`; get/update `GET`/`PATCH .../pulls/{pull_number}` — **no delete verb**; the get verb carries a `responseTransform` | `number` | `updatable` | `number`, `html_url`, `state`, `merged`, `merged_at`, `merge_commit_sha` (plus `head`/`base` as identifiers) |
 | `Release` | create `POST /repos/{owner}/{repo}/releases`; get/update/delete `GET`/`PATCH`/`DELETE .../releases/{release_id}` | `id` | `updatable` | `node_id`, `html_url`, `upload_url`, `created_at` |
 | `RepoDeployment` | create `POST /repos/{owner}/{repo}/deployments`; get/delete `GET`/`DELETE .../deployments/{deployment_id}` — **no update verb** | `id` | `identifiersAndStatus` | `node_id`, `sha`, `url`, `statuses_url`, `original_environment`, `created_at` |
 | `RepoContent` | create/update `PUT /repos/{owner}/{repo}/contents/{path}`; get `GET` same path (`?ref` ← `spec.branch`); delete `DELETE` same path | `path` | default `fullSpec` | `sha`, `html_url` |
@@ -449,6 +449,11 @@ above). The whole-value hazard and the sub-controls still left unmodelled are in
   GitHub, then delete the CR. The get verb's `responseTransform` is what makes the kind native
   — GitHub returns `head`/`base` as objects while the spec carries branch strings, and compared
   raw that is permanent drift a PATCH cannot fix (`head` is not even in the PATCH body).
+  `status.merge_commit_sha` is the pull request's `merge_commit_sha`: before the merge it is
+  GitHub's test merge commit (it can change as the base moves and is null while mergeability
+  is computed); once `status.merged` is true it is the commit that landed on the base branch
+  (the merge commit, the squash commit or the last rebased commit, by merge method).
+  Read it only after `merged == true`.
 - **`Issue` has no delete verb.** GitHub's REST API has no endpoint that deletes an issue
   (only the GraphQL `deleteIssue` mutation, unreachable from a RestDefinition). Deleting
   the CR only stops Krateo managing the issue; it stays where it is on GitHub. Like

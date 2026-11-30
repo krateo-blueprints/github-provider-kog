@@ -700,6 +700,13 @@ spec:
   releases on GitHub against your CRs: upgrading does not remove a duplicate already made.
 - **`PullRequest` has no delete verb and no close-from-spec.** `state` is PATCH-body-only,
   so it never becomes a spec field. Merge or close the PR on GitHub, then delete the CR.
+- **`PullRequest.status.merge_commit_sha` means a test commit until `status.merged` is
+  true.** Before the merge it is GitHub's test merge commit: it can change as the base
+  branch moves, and it is null while GitHub computes mergeability. Once `merged` is true it
+  is the commit that landed on the base branch: the merge commit, the squash commit, or the
+  last rebased commit, depending on the merge method. Status refreshes only while the CR
+  keeps being observed. Gate on `merged == true` before reading it (`merged_at` is set at
+  the same time). It is status-only: it is never part of an update.
 - **A `PullRequest` without `status.number` looks for an OPEN pull request only.** A new CR,
   or one whose status was lost, finds its pull request by listing the repository's open
   pull requests and matching `head` and `base`. GitHub allows one open pull request per
