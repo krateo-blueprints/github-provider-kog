@@ -11,6 +11,35 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-11-30 — On 1.4.0 the 14 unanswerable kinds keep CreateOutcomeUnknown, once the credential is readable
+
+Measured on kind with chart main (83a06bb, kinds `Issue`, `Milestone` and `Label` only) and
+oasgen-provider 1.4.0. The base URL was `https://github.invalid` and the token a fake one, so
+GitHub was never reachable. Each CR was applied carrying `krateo.io/external-create-pending` set
+20 minutes in the past (beyond the 15-minute bound) and the controller finalizer, with no other
+create-outcome annotation: the state a lost create answer leaves.
+- `Label` (control: read by name, so its existence can be read once GitHub answers) showed
+  `CreateOutcomeUnresolved` within 1 s. On delete it showed `DeletionWaitsOnCreateOutcome` at once
+  and was still present, finalizer kept, after 5 minutes. One Warning event of each reason.
+- `Issue` (one of the 14 `ExistenceAnswerable=False` kinds) showed `CreateOutcomeUnknown`, message
+  beginning "cannot determine creation result, and never will", from the first pass and on every
+  one of 33 snapshots over 8 minutes. It never showed `CreateOutcomeUnresolved` and there was no
+  escalation event. On delete it was gone within 10 s, with one
+  `ExternalResourceKeptExistenceUnanswerable` Warning event, which says the finalizer was released
+  without a delete. GitHub was unreachable, so requests were not observed.
+- `Milestone` (also one of the 14): on the first pass the controller could not yet read the
+  credential Secret (a permissions race right after install: `secrets "gh-token" is forbidden`),
+  and that pass reported `CreateOutcomeUnresolved` with one Warning event. About 3 minutes later
+  the next pass read the Secret, and from then on `Milestone` showed `CreateOutcomeUnknown` with
+  the "never will" message for the rest of the 8 minutes. On delete it was released like `Issue`,
+  with the same event.
+
+For the 14 kinds the "never" answer is reached only once the controller has read the
+Configuration's credential. While it cannot (Secret missing or not readable), the CR reports
+`CreateOutcomeUnresolved` like any other stuck create, and returns to `CreateOutcomeUnknown` on
+the first pass that reads it. A delete during that window was not measured; by the controller
+source it would wait (`DeletionWaitsOnCreateOutcome`) instead of being released.
+
 ## 2026-11-30 — oasgen-provider 1.4.0 checked; a blocked delete now reports why
 
 Main (83a06bb) passes all three layers on oasgen-provider 1.4.0 (tag ca6f903, with
