@@ -1048,12 +1048,12 @@ What happens next depends on how the kind is read:
   This applies only where the existence check can answer. For the 14 kinds in the next item the
   CR stays at `CreateOutcomeUnknown` with "and never will" and does not escalate (measured on
   1.4.0 with `Issue` and `Milestone`). Before oasgen-provider 1.5.2 there was an exception while
-  the controller cannot read the credential Secret: it reported `CreateOutcomeUnresolved` until
-  it could, and went back to `CreateOutcomeUnknown` on the first pass that read it (measured on
-  1.4.0 on `Milestone` through a permissions race right after install, and on 1.5.1 on
-  `Milestone` deliberately, with a credential that answers Forbidden). From 1.5.2 these kinds
-  stay at `CreateOutcomeUnknown` with "and never will" even when the credential cannot be read
-  (measured 2026-11-30).
+  the controller cannot read the credential Secret: it reported `CreateOutcomeUnresolved`
+  (measured on `Milestone` on 1.4.0, through a permissions race right after install, and on
+  1.5.1 deliberately, with a credential that answers Forbidden), and on 1.4.0 it went back to
+  `CreateOutcomeUnknown` on the first pass that read the Secret once the race resolved. From
+  1.5.2 these kinds stay at `CreateOutcomeUnknown` with "and never will" even when the
+  credential cannot be read (measured 2026-11-30).
   Measured on kind on 1.4.0 (2026-11-30) with `PullRequest` and the same fake GitHub API as on
   2026-11-28; the measurements are in [the log](log.md).
 - **Server-assigned identifier and no `findby`:** until the identifier is on status, the
