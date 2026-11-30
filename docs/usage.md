@@ -1032,6 +1032,19 @@ What happens next depends on how the kind is read:
   does not show. Declaring it would let the controller treat a live object as gone and create it
   again. On 1.2.0 and 1.3.0 the behaviour above is therefore unchanged; the measurements are in
   [the log](log.md).
+
+  From oasgen-provider 1.4.0 the stuck CR says so instead of staying at `CreateOutcomeUnknown`.
+  After 15 minutes without an answer, `Ready` changes to `CreateOutcomeUnresolved`, with one
+  Warning event of the same reason. A CR deleted while stuck shows `DeletionWaitsOnCreateOutcome`
+  at once, also with one Warning event. The delete still waits and the finalizer stays, because
+  the resource may exist. The ways out are the ones above: verify by hand, then remove the
+  `krateo.io/external-create-pending` annotation, or correct the identifier. The 15-minute bound
+  is not a chart key; it can be set only through oasgen-provider's `rdc.env` map as
+  `REST_CONTROLLER_CREATE_OUTCOME_UNRESOLVED_AFTER`, a Go duration such as `30m`. An unparseable
+  value falls back to 15 minutes without a message. The controller's `Starting.` log line shows
+  the configured value (0 when unset), and the escalation log line shows the bound in force.
+  Measured on kind on 1.4.0 (2026-11-30) with `PullRequest` and the same fake GitHub API as on
+  2026-11-28; the measurements are in [the log](log.md).
 - **Server-assigned identifier and no `findby`:** until the identifier is on status, the
   question has no answer, so the CR waits indefinitely at `CreateOutcomeUnknown`.
   [configuration](configuration.md) lists those kinds under *Server-assigned identifiers*;
@@ -1040,7 +1053,7 @@ What happens next depends on how the kind is read:
 
   From oasgen-provider 0.86.0 each RestDefinition says in advance which group it is in, with
   an `ExistenceAnswerable` condition. On this chart it is `False` on these 14 kinds, measured
-  on kind on 0.87.0 through 0.90.0 (2026-11-22), on 0.91.1 (2026-11-23), on 0.92.0 (2026-11-24), on 0.93.0 to 0.97.0 (2026-11-25), on 0.98.0, 0.99.0 and 1.0.0 (2026-11-28), and on 1.1.0, 1.2.0 and 1.3.0 (2026-11-29); `True` on the other 18:
+  on kind on 0.87.0 through 0.90.0 (2026-11-22), on 0.91.1 (2026-11-23), on 0.92.0 (2026-11-24), on 0.93.0 to 0.97.0 (2026-11-25), on 0.98.0, 0.99.0 and 1.0.0 (2026-11-28), and on 1.1.0, 1.2.0 and 1.3.0 (2026-11-29), and on 1.4.0 (2026-11-30); `True` on the other 18:
 
   | kind | GET parameter | mapped from | correct? |
   |---|---|---|---|
