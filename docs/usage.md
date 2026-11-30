@@ -1047,10 +1047,13 @@ What happens next depends on how the kind is read:
   the configured value (0 when unset), and the escalation log line shows the bound in force.
   This applies only where the existence check can answer. For the 14 kinds in the next item the
   CR stays at `CreateOutcomeUnknown` with "and never will" and does not escalate (measured on
-  1.4.0 with `Issue` and `Milestone`). The exception is while the controller cannot read the
-  credential Secret: then it reports `CreateOutcomeUnresolved` until it can, and goes back to
-  `CreateOutcomeUnknown` on the first pass that reads it (measured once, on `Milestone`, through
-  a permissions race right after install).
+  1.4.0 with `Issue` and `Milestone`). Before oasgen-provider 1.5.2 there was an exception while
+  the controller cannot read the credential Secret: it reported `CreateOutcomeUnresolved`
+  (measured on `Milestone` on 1.4.0, through a permissions race right after install, and on
+  1.5.1 deliberately, with a credential that answers Forbidden), and on 1.4.0 it went back to
+  `CreateOutcomeUnknown` on the first pass that read the Secret once the race resolved. From
+  1.5.2 these kinds stay at `CreateOutcomeUnknown` with "and never will" even when the
+  credential cannot be read (measured 2026-11-30).
   Measured on kind on 1.4.0 (2026-11-30) with `PullRequest` and the same fake GitHub API as on
   2026-11-28; the measurements are in [the log](log.md).
 - **Server-assigned identifier and no `findby`:** until the identifier is on status, the
@@ -1153,7 +1156,9 @@ The `Label` row is intended: its existence can be read once GitHub answers, so d
 The branch was added in 0.86.0 and has been measured on 0.91.1 and on 1.4.0 (2026-11-30):
 `Issue` and `Milestone` were released within 10 s with the event, and `Label` was still waiting
 after 5 minutes, now showing `DeletionWaitsOnCreateOutcome`. A delete while the controller cannot
-read the credential Secret was not measured.
+read the credential Secret, on `Milestone`: below 1.5.2 (measured on 1.5.1) it waits with
+`DeletionWaitsOnCreateOutcome` and keeps the finalizer (still present after 300 s); from 1.5.2
+it is released within 10 s with the event, as for a readable credential.
 
 To trace what a kind's controller does against GitHub, set the opt-in
 `krateo.io/connector-verbose: "true"` annotation on a single CR and read that kind's own
