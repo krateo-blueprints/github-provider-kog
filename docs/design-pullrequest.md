@@ -554,6 +554,7 @@ declares:
   on every verb `status.head` would be an object after a create and a string after an observe, and
   the string-typed status schema would reject the object. The four copies are byte-identical by
   necessity.
+- the findby keeps the default `identifierComparison: exact` (oasgen-provider 1.5.0 adds `caseFold`, which `Collaborator` and `UserRepository` use). Branch names are case-sensitive on GitHub (read-only, 2026-11-30: `GET .../branches/MAIN` 404, `GET .../git/ref/heads/MAIN` 404, `head=` with an upper-cased ref 0 results, `base=MAIN` 0, `base=main` 5), so folding case could adopt a different branch's PR.
 - `head`/`base` declared as `string` in `assets/pullrequest.yaml` so the status projection types
   them correctly.
 

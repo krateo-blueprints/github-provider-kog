@@ -95,6 +95,15 @@ spec:
       - action: findby
         method: GET
         path: /repos/{owner}/{repo}/collaborators
+        # GitHub logins are case-insensitive and the list returns the canonical spelling (measured
+        # 2026-11-30: GET /users/OcToCaT -> login "octocat"; a PUT collaborators/FeDePiNi was listed
+        # back as "fedepini"). Under the default `exact` a CR spelling the login in another case never
+        # matched the item, so the observe reported absent and issued a PUT every reconcile. `caseFold`
+        # compares the identifier (`login`) with strings.EqualFold, in the findby match AND in drift
+        # comparison. Needs oasgen-provider >= 1.5.0 (see docs/configuration.md for older versions).
+        # Because the CR keeps its own casing in the create/update/delete path `{login}`, GitHub
+        # resolves the mixed-case login on those writes (PUT and DELETE both 204, measured).
+        identifierComparison: caseFold
         queries:
           # WITHOUT THIS the endpoint defaults to affiliation=all, which also lists members holding
           # access through the organization or a team — the false-exists bug this verb exists to avoid.

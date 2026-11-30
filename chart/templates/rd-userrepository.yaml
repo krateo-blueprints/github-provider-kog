@@ -95,6 +95,16 @@ spec:
       - action: findby
         method: GET
         path: /user/repos
+        # GitHub repository names are case-insensitive and the list returns the canonical spelling
+        # (measured 2026-11-30: GET /repos/KRATEO-BLUEPRINTS/GitHub-Provider-KOG -> 200, name
+        # "github-provider-kog"). Under the default `exact`, spec.name "Kog-Probe" never matched an
+        # existing "kog-probe", so observe reported absent and POST /user/repos was attempted (422).
+        # `caseFold` compares the identifier (`name`) with strings.EqualFold, in the findby match AND in
+        # drift comparison. Needs oasgen-provider >= 1.5.0. After adoption get/update/delete use
+        # status.name (GitHub's canonical spelling) BECAUSE of the explicit requestFieldMapping entries
+        # (inPath name <- status.name) on those verbs: spec fields are applied to path parameters first,
+        # so without the mapping the CR's own casing would travel. `name` is also out of the PATCH body.
+        identifierComparison: caseFold
         queries:
           # Without this GitHub lists every repo the token can reach (collaborator and org-member
           # repos too), so a name could match some other account's repository. Owned repos only,

@@ -234,8 +234,10 @@ The annotation must be on the CR **before** it is deleted. The portal's builder-
 renders, so uninstalling a publish never removes the published repository.
 
 A `UserRepository` can **adopt** a repository that already exists in the token's account (its
-findby matches by name). Deleting that CR deletes the adopted repository too, although Krateo
+findby matches by name, ignoring case from oasgen-provider 1.5.0: a spec `Kog-Probe` adopts `kog-probe`, and `status.name` then holds GitHub's spelling, which every later get, update and delete uses because of the explicit `requestFieldMapping` on `name`). Deleting that CR deletes the adopted repository too, although Krateo
 never created it, so annotate it if you adopt an existing repository.
+
+A `Collaborator` login is matched ignoring case too (oasgen-provider 1.5.0 and later): `login: OcToCaT` adopts the direct collaborator `octocat` with no PUT. The CR keeps its own spelling in the path of later PUT and DELETE calls (there is no `requestFieldMapping` for `{login}`), and GitHub accepts a mixed-case login there. On oasgen-provider below 1.5.0 the match is exact, so a CR whose case differs from GitHub's issues a PUT on every reconcile and never becomes Ready. A `PullRequest` is still matched exactly, because branch names are case-sensitive.
 
 Removing the `Repository` RestDefinition (narrowing `kinds`) or uninstalling the chart normally
 does not cascade to the CRs, because oasgen-provider refuses to drop a CRD that still has

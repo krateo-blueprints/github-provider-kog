@@ -241,7 +241,10 @@ need a proxy are handled at the mapping layer:
   CR would report Available while the feature was off.
 - **`findby`.** `Collaborator` observes over the collaborator list, because the per-user
   endpoints return either no body (204/404) or the user's *effective* permission, which
-  would make any org member read back as an up-to-date collaborator.
+  would make any org member read back as an up-to-date collaborator. `Collaborator` (`login`) and
+  `UserRepository` (`name`) match their identifier case-insensitively (`identifierComparison: caseFold`,
+  oasgen-provider ≥ 1.5.0), because GitHub does and lists the canonical spelling; `PullRequest` stays
+  exact, as branch names are case-sensitive.
 
 ## What the git-write kinds were, and where their design lives
 
