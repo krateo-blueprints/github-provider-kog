@@ -21,14 +21,14 @@ Curated history; release notes live in GitHub Releases.
 names are case-sensitive: `GET .../branches/MAIN` and `.../git/ref/heads/MAIN` answer 404, and the pull
 filters match exactly (`head=` with an upper-cased ref 0 results, `base=MAIN` 0, `base=main` 5).
 Write probe on a throwaway private repository (since deleted, 404 confirmed), from an org-admin
-member account: `PUT .../collaborators/FeDePiNi` 204 and the direct list then shows `fedepini`; a second
+member account: `PUT .../collaborators/<an org member's login in mixed case>` 204 and the direct list then shows the canonical lowercase login; a second
 PUT with `push` 204 (the role change was not observable, as that account is an org admin and read
-`admin` throughout); `GET .../collaborators/FeDePiNi` 204; `DELETE` 204 and the list empty. So GitHub
+`admin` throughout); a `GET` on that path 204; `DELETE` 204 and the list empty. So GitHub
 resolves a mixed-case login on the write paths.
 
 **Semantics.** oasgen 1.5.0 compares the declared identifier paths with `strings.EqualFold` in the findby
 match and also in drift comparison. Its 1.5.0 CRD description says "never drift detection", which is
-wrong and is fixed upstream (oasgen-provider #1021, shipping in 1.5.1). `UserRepository` addresses get,
+wrong and is fixed in 1.5.1 (oasgen-provider#1021). `UserRepository` addresses get,
 update and delete by `status.name` because of its explicit `requestFieldMapping` entries (spec is applied
 to path parameters first), so its writes use GitHub's spelling. `Collaborator` has no such mapping, so its
 CR spelling travels in PUT and DELETE, which GitHub accepts.
