@@ -11,6 +11,39 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-11-30 — oasgen-provider 1.5.2: an unanswerable kind no longer escalates when its credential cannot be read
+
+Measured on kind with chart main (c1853f7, kinds `Issue`, `Milestone` and `Label`), a fake base URL
+(`https://github.invalid`) and no real token; the harness is outside the repo. The same harness ran on
+oasgen-provider 1.5.1 twice (12:36Z and 12:53Z) and on 1.5.2 once (14:36Z). Each run had three CRs,
+each applied with `krateo.io/external-create-pending` backdated 20 minutes:
+- `Milestone`, credential unreadable: its `MilestoneConfiguration` `tokenRef` names a Secret in a
+  namespace that does not exist, so no read Role can exist and the controller gets a real Forbidden
+  (`secrets "locked" is forbidden`). The CR declares `configurationRef` and the Configuration declares
+  `tokenRef`; both were asserted before the run.
+- `Issue`, credential readable (control): applied only after `kubectl auth can-i` answered yes for its
+  service account.
+- `Label` (positive control, answerable): GitHub unreachable, so it must escalate.
+
+Results.
+- 1.5.1 (both runs, 25/25 expectations each): `Milestone` showed `CreateOutcomeUnresolved` from the first
+  pass, with exactly 1 "create outcome escalated" log line and 1 Warning event. After delete it showed
+  `DeletionWaitsOnCreateOutcome` (1 log line, 1 Warning event) and was still present with its finalizer
+  after 300 s. `Issue` showed `CreateOutcomeUnknown` "and never will" on all 33 snapshots, never
+  escalated, and was deleted at 0 s with exactly 1 `ExternalResourceKeptExistenceUnanswerable` event.
+  `Label` escalated, then waited, with the delete held.
+- 1.5.2 (25/25 expectations): `Milestone` showed `CreateOutcomeUnknown` "and never will" on all 33
+  snapshots, with 0 escalation log lines and 0 `CreateOutcomeUnresolved` or
+  `DeletionWaitsOnCreateOutcome` events; it was deleted at 0 s with exactly 1
+  `ExternalResourceKeptExistenceUnanswerable` event. The Forbidden still occurred (it appears inside the
+  "and never will" message, 40 times in the captures), so 1.5.2 still reads the credential and now
+  classifies the failure correctly. `Issue` and `Label` were identical to 1.5.1.
+- The running pods' imageIDs matched the published 1.5.2 index digests (oasgen-provider
+  `sha256:96c7c219…`, rest-dynamic-controller `sha256:d007758f…`).
+
+This is oasgen-provider#1019, fixed in 1.5.2. Anyone asserting event counts for these kinds with an
+unreadable credential should expect one Warning event and one log line fewer from 1.5.2.
+
 ## 2026-11-30 — Collaborator and UserRepository match case-insensitively (oasgen-provider 1.5.0)
 
 `identifierComparison: caseFold` is set on the findby verb of `Collaborator` (`login`) and
