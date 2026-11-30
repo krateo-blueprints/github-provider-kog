@@ -37,12 +37,18 @@ spec:
     # both to `closed`) and carry when it merged. Both are plain scalars on every response and never
     # spec fields, so they never enter drift. They, and now head/base, only reflect reality while the
     # CR keeps being re-observed — the get verb repopulates them each reconcile.
+    #
+    # `merge_commit_sha` is a plain string on every response too (null while GitHub computes
+    # mergeability) and never a spec field. Before the merge it is GitHub's TEST merge commit and can
+    # change as base moves; once `merged` is true it is the commit that landed on base. The
+    # responseTransform patches head/base only, so it passes this field through unchanged.
     additionalStatusFields:
       - number
       - html_url
       - state
       - merged
       - merged_at
+      - merge_commit_sha
     # pull_number is a path parameter on get/update only. oasgen merges parameters from every verb
     # into the spec, but omits one that a mapping supplies, and the requestFieldMapping below
     # supplies this one, so it is not a spec field. The excludedSpecFields entry below is redundant

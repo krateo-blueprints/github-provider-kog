@@ -193,5 +193,11 @@ components:
         # returns it on the same create 201 / get 200 / update 200 responses as `merged`.
         merged_at:
           type: string
+        # Before the merge: GitHub's TEST merge commit sha (changes as base moves, null while
+        # mergeability is computed). Once `merged` is true: the commit that landed on base (merge
+        # commit, squash commit, or last rebased commit). Same create 201 / get 200 / update 200
+        # responses as `merged`; null is carried the way merged_at's is (no nullable, no default).
+        merge_commit_sha:
+          type: string
 security:
   - accessToken: []
