@@ -1043,6 +1043,10 @@ What happens next depends on how the kind is read:
   `REST_CONTROLLER_CREATE_OUTCOME_UNRESOLVED_AFTER`, a Go duration such as `30m`. An unparseable
   value falls back to 15 minutes without a message. The controller's `Starting.` log line shows
   the configured value (0 when unset), and the escalation log line shows the bound in force.
+  This applies only where the existence check can answer but has not yet: in the controller
+  source (unstructured-runtime v1.38.1, `worker.go`) a CR whose existence check can never answer,
+  the case in the next item, takes its own branch first and does not escalate. That branch was
+  not measured on 1.4.0.
   Measured on kind on 1.4.0 (2026-11-30) with `PullRequest` and the same fake GitHub API as on
   2026-11-28; the measurements are in [the log](log.md).
 - **Server-assigned identifier and no `findby`:** until the identifier is on status, the
