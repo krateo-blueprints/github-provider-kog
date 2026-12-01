@@ -1240,13 +1240,68 @@ Everything above is unchanged on older versions; this is what differs from 1.8.0
 
 Known issues in 1.8.0:
 
-- [oasgen-provider#1052](https://github.com/krateo-platformops/oasgen-provider/issues/1052): the
+- [oasgen-provider#1052](https://github.com/krateo-platformops/oasgen-provider/issues/1052)
+  (fixed in 1.8.1, see [On oasgen-provider 1.8.1](#on-oasgen-provider-181)): the
   drift latch can stop issuing updates after 2 attempts in about 5 minutes instead of 4 in about
   11 (measured on 1.8.0-rc.2 and 1.7.0). A vendor that drops writes while settling can be left at `DriftNotConverging` until the
-  spec is edited; a vendor that settles by itself recovers. A fix is planned for 1.8.1.
-- [oasgen-provider#1053](https://github.com/krateo-platformops/oasgen-provider/issues/1053): a CR
+  spec is edited; a vendor that settles by itself recovers. Fixed in 1.8.1.
+- [oasgen-provider#1053](https://github.com/krateo-platformops/oasgen-provider/issues/1053)
+  (fixed in 1.8.1, see [On oasgen-provider 1.8.1](#on-oasgen-provider-181)): a CR
   latched at `DriftNotConverging` emits a "not updating ..." Warning event on every check (about
   every 3 minutes) for as long as it stays latched.
 - [oasgen-provider#1058](https://github.com/krateo-platformops/oasgen-provider/issues/1058): the
   `CannotInitializeManagedResource` event message can be truncated at 1024 bytes, cutting its
   last part.
+
+### On oasgen-provider 1.8.1
+
+Measured on kind against oasgen-provider 1.8.1 (2026-12-01), and compared with the same tests on
+1.8.0. Everything above is unchanged on older versions; this is what differs from 1.8.1.
+
+- **The drift latch is restored.** A resource whose GitHub value keeps differing from the spec gets
+  4 update attempts before `Ready=False/DriftNotConverging`, which latches about 11 minutes after
+  creation (measured 658 s; 653 s on 1.7.0). On 1.8.0 it latched after 2 attempts in about
+  5 minutes, which could leave a resource stuck when GitHub accepts a write but applies it only
+  later. On 1.8.1 a later attempt goes through and the resource becomes `Available`
+  ([oasgen-provider#1052](https://github.com/krateo-platformops/oasgen-provider/issues/1052)).
+- **One latch warning.** When the latch engages, the controller emits exactly one Warning event,
+  reason `DriftNotConverging`: "not updating <name> again: field <f> has differed for 5
+  consecutive checks and the update does not resolve it". On 1.8.0 and earlier it emitted a
+  Warning with reason `ResourceUpdated` on every check for as long as the CR stayed latched. The
+  `Ready` condition still updates on every check and carries the running count
+  ([oasgen-provider#1053](https://github.com/krateo-platformops/oasgen-provider/issues/1053)).
+- **New `Ready=False` reason `SpecChangeNoUpdateVerb`.** Editing a spec field of a kind that has
+  no update verb, when the field is not part of what the controller compares (`compareScope:
+  identifiersAndStatus`), now reports `Ready=False/SpecChangeNoUpdateVerb` naming the field, for
+  example "spec.title changed at generation 2 but this kind declares no update verb; ...". Nothing
+  is sent to GitHub, and `status.observedGeneration` stays at the previous generation: it does not
+  claim the edit was applied. In this chart that is `DeployKey` and `RepoDeployment` (read from
+  `chart/templates/rd-deploykey.yaml` and `rd-repodeployment.yaml`: no `action: update`,
+  `compareScope: identifiersAndStatus`). On 1.8.0 the same edit was silently dropped: `Ready`
+  stayed `True/Available` and `observedGeneration` advanced to the new generation. To apply the
+  change, revert the spec, or delete the CR and create it again with the new value (a deploy key is
+  immutable on GitHub).
+- **Not reported for the other no-update kinds.** `Autolink` (`compareScope: fullSpec`, set
+  explicitly), `AutomatedSecurityFixes` and `Workflow` (`compareScope` not set, so the default
+  `fullSpec`) have no update verb either, but on 1.8.1 a spec edit on them is not reported as
+  `SpecChangeNoUpdateVerb`. If GitHub returns the field, the difference shows as drift
+  (`Ready=True/UpdateNotDeclared`, as in 1.8.0). Known upstream gap
+  ([oasgen-provider#1064](https://github.com/krateo-platformops/oasgen-provider/issues/1064)).
+- **Stuck-create message for kinds with no delete verb.** For `PullRequest` and `Issue`, the message
+  now reads "cannot determine creation result; reconciliation waits for it (deleting this object
+  releases it immediately and keeps the external resource, because its management policy or API
+  declares no delete)...". On 1.8.0 it said "reconciliation and deletion both wait for it", which
+  was wrong for those kinds. Behaviour is unchanged (delete is released at once with
+  `DeleteNotDeclared`); only the wording is corrected (runtime v1.43.1).
+
+Known issues in 1.8.1:
+
+- [oasgen-provider#1058](https://github.com/krateo-platformops/oasgen-provider/issues/1058): the
+  `CannotInitializeManagedResource` event message can be truncated at 1024 bytes.
+- [oasgen-provider#1064](https://github.com/krateo-platformops/oasgen-provider/issues/1064): a spec
+  edit on `Autolink`, `AutomatedSecurityFixes` and `Workflow` is not reported as
+  `SpecChangeNoUpdateVerb` (see above).
+- [oasgen-provider#1066](https://github.com/krateo-platformops/oasgen-provider/issues/1066): each
+  successful update emits two Normal events, `UpdatedExternalResource` ("Successfully requested
+  update of external resource") and `ResourceUpdated` ("Updated external resource: <name>"). Count
+  one of them, not both.
