@@ -2,7 +2,7 @@
 # tag, through the org-wide reusable release-oci, which does all of it in one call (krateo-blueprints/charts
 # repository standard R5):
 #   - before anything is pushed: the chart-referenced image gate (none here), the org's release-preflight
-#     (PUBLISHING.md rules 12 and 13: a plain X.Y.Z), the index-preflight (CHARTS_PUBLISH_TOKEN present and
+#     (PUBLISHING.md rules 12 and 13: a plain X.Y.Z), the index-preflight (PACKAGES_TOKEN present and
 #     free of whitespace, value never printed), and the index's own content gate on every package;
 #   - the push to GHCR, which REFUSES to replace a published version whose contents differ and skips one
 #     whose contents are identical, and stamps OCI provenance annotations;
@@ -101,7 +101,7 @@ jobs:
       index_channel: operators
       dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
     secrets:
-      charts_publish_token: ${{ secrets.CHARTS_PUBLISH_TOKEN }}
+      charts_publish_token: ${{ secrets.PACKAGES_TOKEN }}
 
   # release-oci discovers what to publish from the repository layout and checks the index against the
   # set it discovered, so a chart that discovery missed would be missing from both and nothing would
