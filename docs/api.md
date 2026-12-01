@@ -418,7 +418,7 @@ compared.
 This applies to kinds that have an update verb. A kind with none (`Autolink`, `AutomatedSecurityFixes`,
 `DeployKey`, `RepoDeployment`, `Workflow`) never sends an update: from oasgen-provider 1.8.0 a
 difference shows as `Ready=True/UpdateNotDeclared` and is never corrected, and below 1.8.0 it could
-show `DriftNotConverging` after about 15 minutes. See
+show `DriftNotConverging` after about 11 minutes (the fifth check; measured 653 s on oasgen 1.7.0). See
 [usage](usage.md#on-oasgen-provider-180).
 
 Every list in that transform is **sorted**, because the comparison is order-sensitive and

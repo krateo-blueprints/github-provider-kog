@@ -28,7 +28,7 @@ oasgen-provider 1.8.0*, plus scoped notes at the passages it touches.
   before any create), not for `Issue`.
 - **No update verb: drift reported, never corrected.** `Autolink`, `AutomatedSecurityFixes`, `DeployKey`,
   `RepoDeployment` and `Workflow` show `Ready=True/UpdateNotDeclared`, send no update and never reach
-  `DriftNotConverging` (below 1.8.0 they could, after about 15 minutes).
+  `DriftNotConverging` (below 1.8.0 they could, after about 11 minutes (the fifth check; measured 653 s on oasgen 1.7.0)).
 - **Known issues** in 1.8.0: oasgen-provider#1052 (the drift latch can give up after 2 attempts in about
   5 minutes, fix planned in 1.8.1), #1053 (a latched CR warns on every check) and #1058 (an event message
   can be cut at 1024 bytes).

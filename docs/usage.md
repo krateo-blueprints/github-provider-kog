@@ -1235,14 +1235,14 @@ Everything above is unchanged on older versions; this is what differs from 1.8.0
   with no `action: update`). When the spec differs from GitHub, `Ready` is
   `True/UpdateNotDeclared`: drift is reported, no update request is ever sent, and there is no
   `DriftNotConverging`. Editing the spec does not change GitHub; recreate the object instead. On
-  oasgen-provider below 1.8.0 such a CR could show `Ready=False/DriftNotConverging` after about
-  15 minutes.
+  oasgen-provider below 1.8.0 such a CR could show `Ready=False/DriftNotConverging` after
+  about 11 minutes (the fifth check; measured 653 s on oasgen 1.7.0).
 
 Known issues in 1.8.0:
 
 - [oasgen-provider#1052](https://github.com/krateo-platformops/oasgen-provider/issues/1052): the
   drift latch can stop issuing updates after 2 attempts in about 5 minutes instead of 4 in about
-  15. A vendor that drops writes while settling can be left at `DriftNotConverging` until the
+  11 (measured on 1.8.0-rc.2 and 1.7.0). A vendor that drops writes while settling can be left at `DriftNotConverging` until the
   spec is edited; a vendor that settles by itself recovers. A fix is planned for 1.8.1.
 - [oasgen-provider#1053](https://github.com/krateo-platformops/oasgen-provider/issues/1053): a CR
   latched at `DriftNotConverging` emits a "not updating ..." Warning event on every check (about
