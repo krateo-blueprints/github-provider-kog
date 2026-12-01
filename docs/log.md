@@ -11,6 +11,28 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-01 — oasgen 1.8.0: what changes for this chart
+
+Measured on kind against oasgen-provider 1.8.0-rc.2, which has the same code as 1.8.0. Nothing in the
+chart changes; the behaviour of the controllers does, and `docs/usage.md` now has a section, *On
+oasgen-provider 1.8.0*, plus scoped notes at the passages it touches.
+
+- **New `Ready` reason `CreateOutcomeUnanswerable`.** A started create whose existence check can never
+  answer (here `Issue` and `Milestone`) used to read `CreateOutcomeUnknown` with "and never will". From
+  1.8.0 it reads `CreateOutcomeUnanswerable`, same message, never escalates, needs a person.
+  `CreateOutcomeUnknown` is now only the answerable, re-checked state, which still escalates to
+  `CreateOutcomeUnresolved` after 15 minutes.
+- **No delete verb: released at once.** `PullRequest` and `Issue` CRs are deleted immediately with a
+  `DeleteNotDeclared` event and the GitHub object is kept, before any create-outcome wait. On 1.7.0 a stuck
+  one was held at `DeletionWaitsOnCreateOutcome`. Re-applying is safe for `PullRequest` (its findby runs
+  before any create), not for `Issue`.
+- **No update verb: drift reported, never corrected.** `Autolink`, `AutomatedSecurityFixes`, `DeployKey`,
+  `RepoDeployment` and `Workflow` show `Ready=True/UpdateNotDeclared`, send no update and never reach
+  `DriftNotConverging` (below 1.8.0 they could, after about 15 minutes).
+- **Known issues** in 1.8.0: oasgen-provider#1052 (the drift latch can give up after 2 attempts in about
+  5 minutes, fix planned in 1.8.1), #1053 (a latched CR warns on every check) and #1058 (an event message
+  can be cut at 1024 bytes).
+
 ## 2026-12-01 — retired GHCR packages deleted
 
 The two packages left over from before the 2026-09-09 rename are deleted: the chart

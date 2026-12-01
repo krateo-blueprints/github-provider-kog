@@ -415,6 +415,12 @@ raised, and were corrected on the same branch once the transform was fixed. On 0
 earlier, removing the field from the CR should let it settle (not tested): an omitted field is not
 compared.
 
+This applies to kinds that have an update verb. A kind with none (`Autolink`, `AutomatedSecurityFixes`,
+`DeployKey`, `RepoDeployment`, `Workflow`) never sends an update: from oasgen-provider 1.8.0 a
+difference shows as `Ready=True/UpdateNotDeclared` and is never corrected, and below 1.8.0 it could
+show `DriftNotConverging` after about 15 minutes. See
+[usage](usage.md#on-oasgen-provider-180).
+
 Every list in that transform is **sorted**, because the comparison is order-sensitive and
 GitHub does not return these in the order they were sent. Write the lists in the CR sorted
 for the same reason.
