@@ -310,7 +310,9 @@ its `rd-<kind>.yaml`:
   marks the resource not-up-to-date, calls Update, finds no update action, and returns —
   the CR parks Ready=False forever with no remedy but editing it back (that is the behaviour below
   oasgen-provider 1.8.0; from 1.8.0 such a difference reports `Ready=True/UpdateNotDeclared`, drift
-  reported and never corrected, and nothing is sent). The field being
+  reported and never corrected, and nothing is sent; an edit to a field outside the comparison, such as
+  `title`, reports `Ready=False/SpecChangeNoUpdateVerb` from 1.8.1, see
+  [usage](usage.md#on-oasgen-provider-181)). The field being
   compared would be `key`, a multi-hundred-character SSH public key pasted into YAML,
   whose byte-identical echo (trailing newline from a block scalar, optional trailing
   comment) could not be verified read-only. `identifiersAndStatus` with a status list

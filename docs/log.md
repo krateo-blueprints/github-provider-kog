@@ -11,6 +11,27 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-01 — oasgen 1.8.1: drift latch restored, dropped spec edits reported
+
+Measured on kind against oasgen-provider 1.8.1. Nothing in the chart changes; `docs/usage.md` has a new
+section, *On oasgen-provider 1.8.1*.
+
+- **Drift latch restored.** 4 update attempts and about 11 minutes (measured 658 s) before
+  `DriftNotConverging`, as on 1.7.0; 1.8.0 latched after 2 attempts in about 5 minutes and could leave a
+  resource stuck when GitHub applies a write late (#1052).
+- **One latch warning.** A single `DriftNotConverging` Warning event instead of a `ResourceUpdated`
+  Warning on every check (#1053).
+- **New reason `SpecChangeNoUpdateVerb`.** Editing a non-compared spec field of `DeployKey` or
+  `RepoDeployment` (no update verb, `identifiersAndStatus`) reports `Ready=False`, sends nothing and keeps
+  `observedGeneration` at the previous generation; on 1.8.0 the edit was silently dropped. Revert it, or
+  delete and recreate the CR.
+- **Not covered:** `Autolink`, `AutomatedSecurityFixes` and `Workflow` (`fullSpec`) do not report it
+  (#1064).
+- **Stuck-create wording** for `PullRequest` and `Issue` corrected: reconciliation waits, deletion is
+  released at once. Behaviour unchanged.
+- **Still open:** #1058, #1064, #1066 (two Normal events per update). #1052 and #1053 are marked fixed in
+  the 1.8.0 known-issues list.
+
 ## 2026-12-01 — oasgen 1.8.0: what changes for this chart
 
 Measured on kind against oasgen-provider 1.8.0-rc.2, which has the same code as 1.8.0. Nothing in the
