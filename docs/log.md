@@ -11,6 +11,22 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-01 — retired GHCR packages deleted
+
+The two packages left over from before the 2026-09-09 rename are deleted: the chart
+`charts/krateo-github-provider-kog` (one version, `0.1.11`) and the plugin image
+`krateo-github-provider-kog-plugin` (`0.1.11`, plus 2 untagged versions). Both were last pushed on
+2026-08-11 and were private. The plugin itself was removed in #8. The 2026-09-09 entry below already
+said the old chart "can be deleted whenever someone wants to" and that the plugin image would go "when
+the plugin goes".
+
+Consumer check before deleting, 0 references each: the installer repository, an org-wide code search
+across krateo-platformops and krateo-blueprints, every branch of krateo-blueprints/charts including the
+operators index, and the krateo-057 cluster (pods and CompositionDefinitions, read-only).
+
+Each delete answered 204, and each package now answers 404. The live packages,
+`charts/github-provider-kog` and `charts/github-provider-kog-config`, are public and unaffected.
+
 ## 2026-11-30 — `PullRequest` reports `merge_commit_sha`
 
 `PullRequest.status` gains **`merge_commit_sha`** (a string) via `additionalStatusFields`, so a
