@@ -700,6 +700,9 @@ spec:
   releases on GitHub against your CRs: upgrading does not remove a duplicate already made.
 - **`PullRequest` has no delete verb and no close-from-spec.** `state` is PATCH-body-only,
   so it never becomes a spec field. Merge or close the PR on GitHub, then delete the CR.
+  Deleting the CR keeps the pull request on GitHub; from oasgen-provider 1.8.0 it releases the
+  finalizer at once even for a stuck create, with a `DeleteNotDeclared` event (before 1.8.0 a
+  stuck one was held at `DeletionWaitsOnCreateOutcome`; measured on 1.7.0).
 - **`PullRequest.status.merge_commit_sha` means a test commit until `status.merged` is
   true.** Before the merge it is GitHub's test merge commit: it can change as the base
   branch moves, and it is null while GitHub computes mergeability. Once `merged` is true it
@@ -739,7 +742,10 @@ spec:
 - **`Issue` has no delete verb**, because GitHub's REST API cannot delete an issue.
   Deleting the CR only stops Krateo tracking it, and like `PullRequest` it cannot be
   closed from its spec: `state` is update-body-only, so it is not a spec field. Close the
-  issue on GitHub, then delete the CR.
+  issue on GitHub, then delete the CR. From oasgen-provider 1.8.0 deleting a stuck `Issue` CR
+  releases the finalizer at once (`DeleteNotDeclared`), but its create outcome can never be
+  checked and re-applying it can make a duplicate issue, so verify on GitHub first (see
+  [On oasgen-provider 1.8.0](#on-oasgen-provider-180)).
 - **Some fields are create-only and quietly stay that way**: an `Issue`'s
   `labels`/`assignees`/`milestone` (GitHub returns them as objects rather than the
   strings and numbers it accepts, so comparing them could only produce an update that
@@ -906,7 +912,7 @@ on the version and the kind, and the reason the check could not answer follows i
 |---|---|
 | up to 0.82.0 | remove the `krateo.io/external-create-pending` annotation "if it is safe to proceed" |
 | 0.83.0 and later | it clears by itself once the check answers; remove the annotation only if it never can, "after verifying whether the external resource exists". From 0.91.1: "only after verifying that the external resource does NOT exist", because removing it sends a create at once. On a `findby` kind whose object was never created the check never answers, so it does not clear by itself (see below) |
-| 0.86.0 and later, on the 14 kinds listed below | "cannot determine creation result, and never will": verify by hand whether the resource exists "and then remove" the annotation, or delete the CR and keep the resource |
+| 0.86.0 and later, on the 14 kinds listed below | "cannot determine creation result, and never will" (`Ready` reason `CreateOutcomeUnknown` up to 1.7.x, `CreateOutcomeUnanswerable` from 1.8.0, same message): verify by hand whether the resource exists "and then remove" the annotation, or delete the CR and keep the resource |
 
 **Do not follow the last one as written.** It does not say what to do when the resource does
 exist. Removing the annotation then sends a second create, which GitHub accepts for `Issue`,
@@ -1046,7 +1052,9 @@ What happens next depends on how the kind is read:
   After 15 minutes without an answer, `Ready` changes to `CreateOutcomeUnresolved`, with one
   Warning event of the same reason. A CR deleted while stuck shows `DeletionWaitsOnCreateOutcome`
   at once, also with one Warning event. The delete still waits and the finalizer stays, because
-  the resource may exist. The ways out are the ones above: verify by hand, then remove the
+  the resource may exist. (From oasgen-provider 1.8.0 this holds only for kinds that declare a
+  delete verb; a kind without one is released at once, see
+  [On oasgen-provider 1.8.0](#on-oasgen-provider-180).) The ways out are the ones above: verify by hand, then remove the
   `krateo.io/external-create-pending` annotation, or correct the identifier. The 15-minute bound
   is not a chart key; it can be set only through oasgen-provider's `rdc.env` map as
   `REST_CONTROLLER_CREATE_OUTCOME_UNRESOLVED_AFTER`, a Go duration such as `30m`. An unparseable
@@ -1054,7 +1062,8 @@ What happens next depends on how the kind is read:
   the configured value (0 when unset), and the escalation log line shows the bound in force.
   This applies only where the existence check can answer. For the 14 kinds in the next item the
   CR stays at `CreateOutcomeUnknown` with "and never will" and does not escalate (measured on
-  1.4.0 with `Issue` and `Milestone`). Before oasgen-provider 1.5.2 there was an exception while
+  1.4.0 with `Issue` and `Milestone`); from oasgen-provider 1.8.0 the reason is
+  `CreateOutcomeUnanswerable` instead (see [On oasgen-provider 1.8.0](#on-oasgen-provider-180)). Before oasgen-provider 1.5.2 there was an exception while
   the controller cannot read the credential Secret: it reported `CreateOutcomeUnresolved`
   (measured on `Milestone` on 1.4.0, through a permissions race right after install, and on
   1.5.1 deliberately, with a credential that answers Forbidden), and on 1.4.0 it went back to
@@ -1064,7 +1073,8 @@ What happens next depends on how the kind is read:
   Measured on kind on 1.4.0 (2026-11-30) with `PullRequest` and the same fake GitHub API as on
   2026-11-28; the measurements are in [the log](log.md).
 - **Server-assigned identifier and no `findby`:** until the identifier is on status, the
-  question has no answer, so the CR waits indefinitely at `CreateOutcomeUnknown`.
+  question has no answer, so the CR waits indefinitely at `CreateOutcomeUnknown` (from
+  oasgen-provider 1.8.0, at `CreateOutcomeUnanswerable`).
   [configuration](configuration.md) lists those kinds under *Server-assigned identifiers*;
   `Issue`, `RepoDeployment` and a draft `Release` are the ones where a second create would
   be a duplicate.
@@ -1141,7 +1151,9 @@ on GitHub an issue matching each CR:
   tracked the new one (`#3`), and the first (`#2`) was tracked by nothing. That is the
   advice in the message, followed without checking first.
 
-**Deleting the CR instead depends on the version and the kind.** For the 14 kinds above, from
+**Deleting the CR instead depends on the version and the kind.** (From oasgen-provider 1.8.0 a
+kind that declares no delete verb is released first, whatever the create outcome; see
+[On oasgen-provider 1.8.0](#on-oasgen-provider-180).) For the 14 kinds above, from
 0.86.0 the CR goes away and **anything the create made on GitHub stays there**, also for a kind
 whose CR normally deletes it. The controller records an
 `ExternalResourceKeptExistenceUnanswerable` Warning event and calls nothing. To delete the object
@@ -1190,3 +1202,51 @@ nothing (oasgen-provider#552).
 > more widely than the CR itself (for example through log aggregation), so enable verbose only
 > briefly, on a non-sensitive CR, and leave it off entirely on any webhook CR. The samples under
 > `chart/samples/` no longer set it.
+
+### On oasgen-provider 1.8.0
+
+Measured on kind with oasgen-provider 1.8.0-rc.2, which has the same code as 1.8.0 (2026-12-01).
+Everything above is unchanged on older versions; this is what differs from 1.8.0.
+
+- **`Ready` reason `CreateOutcomeUnanswerable`.** A create was started
+  (`krateo.io/external-create-pending` is set) and the kind's existence check can never answer:
+  the read needs a server-assigned id that was never recorded, and the kind has no lookup. Here
+  that is `Issue` and `Milestone`. `Ready` is then `False/CreateOutcomeUnanswerable`. Before 1.8.0
+  the same state read `False/CreateOutcomeUnknown` with a message containing "and never will"; the
+  message text is unchanged. It never escalates to `CreateOutcomeUnresolved` and needs a person:
+  verify on GitHub that the resource does not exist and remove the annotation, or delete the CR.
+  `CreateOutcomeUnknown` now means only the answerable, re-checked state (kinds with a lookup, for
+  example `Label` and `PullRequest`). That state still escalates to `CreateOutcomeUnresolved`
+  after the bound (15 minutes), and on delete to `DeletionWaitsOnCreateOutcome` for kinds that
+  declare a delete verb.
+- **Kinds with no delete verb are released at once.** Deleting the CR releases the finalizer
+  immediately, with one Warning event, reason `DeleteNotDeclared`: "the external API declares no
+  delete verb, so the external resource is kept (as for deletion-policy=orphan) and the finalizer
+  is released". The GitHub object is kept. This happens before any create-outcome wait, so on
+  1.8.0 a stuck `PullRequest` or `Issue` CR is deleted at once; on oasgen-provider below 1.8.0 it
+  was held at `DeletionWaitsOnCreateOutcome` (measured on 1.7.0). In this chart the kinds with no
+  delete verb are `PullRequest` and `Issue` (read from `chart/templates/rd-*.yaml`: the only two
+  RestDefinitions of 32 with no `action: delete`). For a no-delete kind with an unknown create
+  outcome, re-applying the CR is safe where there is a `findby`: for `PullRequest` the lookup
+  runs before any create, so an existing pull request is adopted, not duplicated. `Issue` has no
+  `findby`, so re-applying it can create a duplicate: verify by hand first, as above.
+- **Kinds with no update verb report drift and never correct it.** In this chart: `Autolink`,
+  `AutomatedSecurityFixes`, `DeployKey`, `RepoDeployment` and `Workflow` (the five RestDefinitions
+  with no `action: update`). When the spec differs from GitHub, `Ready` is
+  `True/UpdateNotDeclared`: drift is reported, no update request is ever sent, and there is no
+  `DriftNotConverging`. Editing the spec does not change GitHub; recreate the object instead. On
+  oasgen-provider below 1.8.0 such a CR could show `Ready=False/DriftNotConverging` after
+  about 11 minutes (the fifth check; measured 653 s on oasgen 1.7.0).
+
+Known issues in 1.8.0:
+
+- [oasgen-provider#1052](https://github.com/krateo-platformops/oasgen-provider/issues/1052): the
+  drift latch can stop issuing updates after 2 attempts in about 5 minutes instead of 4 in about
+  11 (measured on 1.8.0-rc.2 and 1.7.0). A vendor that drops writes while settling can be left at `DriftNotConverging` until the
+  spec is edited; a vendor that settles by itself recovers. A fix is planned for 1.8.1.
+- [oasgen-provider#1053](https://github.com/krateo-platformops/oasgen-provider/issues/1053): a CR
+  latched at `DriftNotConverging` emits a "not updating ..." Warning event on every check (about
+  every 3 minutes) for as long as it stays latched.
+- [oasgen-provider#1058](https://github.com/krateo-platformops/oasgen-provider/issues/1058): the
+  `CannotInitializeManagedResource` event message can be truncated at 1024 bytes, cutting its
+  last part.
