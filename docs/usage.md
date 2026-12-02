@@ -1307,10 +1307,47 @@ Known issues in 1.8.1:
 
 - [oasgen-provider#1058](https://github.com/krateo-platformops/oasgen-provider/issues/1058): the
   `CannotInitializeManagedResource` event message can be truncated at 1024 bytes.
-- [oasgen-provider#1064](https://github.com/krateo-platformops/oasgen-provider/issues/1064): a spec
+- [oasgen-provider#1064](https://github.com/krateo-platformops/oasgen-provider/issues/1064)
+  (fixed in 1.8.2, see [On oasgen-provider 1.8.2](#on-oasgen-provider-182)): a spec
   edit on `Autolink`, `AutomatedSecurityFixes` and `Workflow` is not reported as
   `SpecChangeNoUpdateVerb` (see above).
-- [oasgen-provider#1066](https://github.com/krateo-platformops/oasgen-provider/issues/1066): each
+- [oasgen-provider#1066](https://github.com/krateo-platformops/oasgen-provider/issues/1066)
+  (fixed in 1.8.2, see [On oasgen-provider 1.8.2](#on-oasgen-provider-182)): each
   successful update emits two Normal events, `UpdatedExternalResource` ("Successfully requested
   update of external resource") and `ResourceUpdated` ("Updated external resource: <name>"). Count
   one of them, not both.
+
+### On oasgen-provider 1.8.2
+
+Measured on kind against oasgen-provider 1.8.2 (2026-12-02), and compared with the same tests on
+1.8.1. This section lists only what differs on 1.8.2; everything above still applies.
+
+- **One event per update.** A successful update now emits one Normal event, `UpdatedExternalResource`
+  ("Successfully requested update of external resource"). The second Normal event, `ResourceUpdated`
+  ("Updated external resource: <name>"), is gone: measured one event per update. Anything that counts
+  Normal update events no longer double-counts. `ResourceUpdated` now appears only as a Warning, for
+  update failures
+  ([oasgen-provider#1066](https://github.com/krateo-platformops/oasgen-provider/issues/1066)).
+- **Unreturned spec edits are reported, with no visible change here.** For kinds compared with
+  `fullSpec` (the default), an edited spec field that the vendor's GET response never returns is now
+  reported instead of being treated as compared
+  ([oasgen-provider#1064](https://github.com/krateo-platformops/oasgen-provider/issues/1064)). In this
+  chart nothing changes: `Autolink`'s GET returns every spec field, and the spec fields of
+  `AutomatedSecurityFixes` and `Workflow` are all request-path parameters. So
+  `SpecChangeNoUpdateVerb` still applies only to `DeployKey` and `RepoDeployment`, as on 1.8.1.
+- **An edit made while the kind's controller is not running is sent later.** For example during a
+  rollout, an edit is not reported and not recorded as applied; the next successful update of that
+  resource sends it. Measured: an edit to a `RepoContent`'s `message` made while its controller was
+  scaled down produced no request, no event and no status change; a later edit to `content` sent one
+  PUT carrying both changes. Nothing to do unless something goes wrong.
+
+Known issues in 1.8.2:
+
+- [oasgen-provider#1058](https://github.com/krateo-platformops/oasgen-provider/issues/1058): the
+  `CannotInitializeManagedResource` event message can be truncated at 1024 bytes.
+- Bare singular names with `kubectl`: oasgen releases up to and including 1.8.2 tag each kind and its
+  `<Kind>Configuration` with the same category, so `kubectl get <kind> <name>` fails with
+  `error: you must specify only one resource`. Use the qualified plural; see the note
+  "Why the examples use qualified resource names" near the top of this page. A future oasgen change
+  ([oasgen-provider#1084](https://github.com/krateo-platformops/oasgen-provider/issues/1084),
+  unreleased) drops that category.
