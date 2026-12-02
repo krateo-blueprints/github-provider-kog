@@ -76,6 +76,21 @@ paths:
       parameters:
         - $ref: '#/components/parameters/owner'
         - $ref: '#/components/parameters/repo'
+        # sort/direction only REORDER the list findby walks, and findby walks every page, so a
+        # user-set value cannot hide a match. They are optional spec fields, sent on the findby
+        # list request only. No `default` (GitHub's are not copied: a CRD default is irreversible).
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [created, updated, popularity, long-running]
+        - name: direction
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [asc, desc]
       responses:
         '200':
           description: Response

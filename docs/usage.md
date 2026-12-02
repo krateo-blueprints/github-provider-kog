@@ -723,6 +723,10 @@ spec:
   or one whose status was lost, finds its pull request by listing the repository's open
   pull requests and matching `head` and `base`. GitHub allows one open pull request per
   pair, so at most one can match. Closed and merged pull requests are not listed.
+  - `spec.sort` (`created`, `updated`, `popularity`, `long-running`) and `spec.direction` (`asc`,
+    `desc`) are optional. They are sent only on this list request and only reorder it. The walk reads
+    every page, so they cannot exclude a pull request. There is no default: leave them out and GitHub
+    applies its own order.
   - Up to chart 0.14.0 the list included them, so a new CR for a pair that had an older
     closed or merged pull request adopted that old one. It reported Ready with the old
     number, and the pull request it was written for was never opened. A create that never
