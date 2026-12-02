@@ -21,7 +21,8 @@ Curated history; release notes live in GitHub Releases.
   category B (not restored: drift), so D is empty.
 - The claim under test: on current oasgen, crdgen renders such a union as `x-kubernetes-preserve-unknown-fields: true`
   with no `type`, which admits all three shapes (the blocker in oasgen-provider#563 was `type: object`).
-- `issue_field_values` on create only (like labels/assignees); measured on kind against oasgen-provider 1.8.2: <to be filled>.
+- `issue_field_values` on create only (like labels/assignees); measured on kind against oasgen-provider 1.8.2: a string, a number or a list of strings is admitted by the CRD and reaches GitHub with its JSON type kept (`3` stays a number); an object or a boolean is also admitted but GitHub refuses it with 422, leaving the Issue `Ready=False`/`Creating` and retried in bursts of 6 every resync (about 120 failing requests an hour per Issue, no decay); `null` is refused at admission; editing the field after create gives `Ready=False`/`SpecChangeOutsideCompareScope`, nothing is sent, and reverting clears it; a resync with the field present, omitted or echoed back sends no update.
+- The adherence list's "unmodelled" category is now empty.
 
 ## 2026-12-02 — findby filters on a mutable property of the target are a safety deviation
 
