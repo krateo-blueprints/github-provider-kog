@@ -11,6 +11,20 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-02 — PullRequest sort/direction restored; "excludedSpecFields is immutable" corrected
+
+- **`PullRequest` gains optional `spec.sort` and `spec.direction`** (GitHub's list query parameters, with
+  GitHub's enums, no default). They are sent on the findby list request only and only reorder it; findby walks
+  every page, so no value can hide a match. `head`/`base` stay held (they collide with spec fields).
+- **`UserRepository` `before`/`since`/`type` reclassified D to A (safety).** They filter the list: a value can hide
+  the repository from findby, the controller re-creates it, GitHub answers 422 "name already exists". `visibility`
+  stays D (collides with `spec.visibility`).
+- **Stale note corrected.** The exceptions file held these because `excludedSpecFields` is immutable. It has been
+  mutable since oasgen-provider 0.72.0 (#666), and the chart floor is 0.76.0. Older entries in this log keep the
+  wording that was true when written.
+- **Edits after creation are reported, not applied.** `sort`/`direction` are only on the findby list, which `updatable` never compares, so changing them on an existing PullRequest has no effect; from oasgen 1.8.1 it shows Ready=False/SpecChangeOutsideCompareScope until reverted.
+- Measurement on kind still to come.
+
 ## 2026-12-02 — oasgen 1.8.2: one event per update, edits during a controller outage
 
 Measured on kind against oasgen-provider 1.8.2. Nothing in the chart changes; `docs/usage.md` has a new

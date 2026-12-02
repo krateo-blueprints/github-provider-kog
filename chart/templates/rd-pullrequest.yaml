@@ -160,7 +160,11 @@ spec:
         # the parameters of EVERY verb into the spec, findby included: a declared list query would
         # become a user-settable spec field unless excluded (Collaborator and UserRepository exclude
         # theirs). `state=open` is a static `queries` entry, not an OAS parameter, so it never reaches
-        # the spec either; and excludedSpecFields (oasgen-immutable, [pull_number]) stays unchanged.
+        # the spec either. The two exceptions are `sort` and `direction`, which the asset declares on
+        # the list operation on purpose: they are optional spec fields that only REORDER the list, and
+        # the walk reads every page, so no value can hide the match. They are not excluded, have no
+        # default, and are sent on the findby list request only. `head` and `base` stay undeclared
+        # (they collide with the spec fields of the same name and would act as filters).
         pagination:
           type: pageNumber
           pageNumber:
