@@ -11,6 +11,16 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-02 — findby filters on a mutable property of the target are a safety deviation
+
+- **`Collaborator` `permission`, `PullRequest` `head`/`base` and `UserRepository` `visibility` reclassified D to A
+  (safety), permanently.** The rule: a findby query parameter is safe to declare only when its value cannot
+  disagree with the target's current state (an owner, an org, a parent scope, a page size). These filter on a
+  mutable property of the target, so any bound value, from any source, can disagree with GitHub's current state.
+  That hides the object from findby, and observe then re-creates it into GitHub's 422. Binding under another name
+  would only give the same hazard another name.
+- **D now holds only the two `Issue` `issue_field_values` entries**, blocked on oasgen-provider#563.
+
 ## 2026-12-02 — PullRequest sort/direction restored; "excludedSpecFields is immutable" corrected
 
 - **`PullRequest` gains optional `spec.sort` and `spec.direction`** (GitHub's list query parameters, with
