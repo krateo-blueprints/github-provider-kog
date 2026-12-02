@@ -463,7 +463,7 @@ Traps specific to this kind, in the order they bite:
    cleanest answer is what §3 proposes: keep `head`/`base` out of the schema entirely and say so in a
    comment.
 9. **Sanity-check the whole chain end to end**, not just the CR: `Repository` → `GitRef` →
-   `RepoContent` → `PullRequest` with `auto_init: true`, then `kubectl get pullrequest -o yaml` and
+   `RepoContent` → `PullRequest` with `auto_init: true`, then `kubectl get pullrequests.github.krateo.io -o yaml` and
    confirm `Available` with **no** PATCH in the controller log on the second reconcile. A single
    PATCH on the first pass after create is not necessarily wrong; a PATCH on every pass is the loop.
 

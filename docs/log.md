@@ -11,6 +11,22 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-02 — kubectl examples use qualified resource names
+
+Docs only; no chart template or version changes. Measured on kind with kubectl 1.36.2 against the CRDs
+oasgen 1.8.2 renders: each generated kind and its `<Kind>Configuration` carry the same category, the
+lowercase kind (`labels.github.krateo.io` and `labelconfigurations.github.krateo.io` are both `label`).
+kubectl expands categories before resolving names, so a by-name command on the bare singular
+(`kubectl get label my-label`, `kubectl get milestone x -o jsonpath=...`) fails with
+`error: you must specify only one resource`, and without a name it silently lists both the resource and
+its configuration objects. The qualified plural works on every oasgen release, including after the
+planned oasgen change (#1084) that drops the per-kind category.
+
+- **12 example lines changed** across `docs/examples.md`, `docs/usage.md`, `docs/design-pullrequest.md` and
+  three `chart/samples/` comments, each now `<plural>.github.krateo.io`. `automatedsecurityfixes` needed it
+  too: its plural equals its singular. Bare plurals elsewhere already resolve and were left alone.
+- `docs/usage.md` has a short note after the first example explaining the form.
+
 ## 2026-12-01 — oasgen 1.8.1: drift latch restored, dropped spec edits reported
 
 Measured on kind against oasgen-provider 1.8.1. Nothing in the chart changes; `docs/usage.md` has a new
