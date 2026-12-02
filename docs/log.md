@@ -11,6 +11,22 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-02 — oasgen 1.8.2: one event per update, edits during a controller outage
+
+Measured on kind against oasgen-provider 1.8.2. Nothing in the chart changes; `docs/usage.md` has a new
+section, *On oasgen-provider 1.8.2*.
+
+- **One Normal event per update** (#1066): `UpdatedExternalResource` only; the second Normal
+  `ResourceUpdated` is gone and now appears only as a Warning on update failures.
+- **Unreturned spec edits reported** (#1064) for `fullSpec` kinds. No visible change here: `Autolink`'s GET
+  returns every spec field, and `AutomatedSecurityFixes` and `Workflow` have only path-parameter spec
+  fields. `SpecChangeNoUpdateVerb` still applies only to `DeployKey` and `RepoDeployment`.
+- **Edits during a controller outage** are not reported or recorded as applied; the next successful
+  update of that resource sends them (measured on `RepoContent`: one PUT carried both changes).
+- **Still open:** #1058 (event message truncated at 1024 bytes), and the bare-singular `kubectl` names
+  (same category on each kind and its Configuration, up to and including 1.8.2; #1084, unreleased, drops
+  it). #1064 and #1066 are marked fixed in the 1.8.1 known-issues list.
+
 ## 2026-12-02 — kubectl examples use qualified resource names
 
 Docs only; no chart template or version changes. Measured on kind with kubectl 1.36.2 against the CRDs
