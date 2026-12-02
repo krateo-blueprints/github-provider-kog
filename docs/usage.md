@@ -771,7 +771,9 @@ spec:
   accepts. The CRD (oasgen 1.8.2) also admits an object or a boolean, which GitHub refuses with 422:
   such an Issue stays `Ready=False` with reason `Creating` and the 422 in its message, and the
   controller retries the create in bursts of 6 every resync (about 120 requests an hour per Issue)
-  until the value is fixed or the CR is deleted; each attempt counts against the GitHub rate limit.
+  until the CR is deleted; each attempt counts against the GitHub rate limit. To correct the value, delete
+  the Issue CR and create it again with a valid value (Issue has no delete verb, so deleting the CR removes
+  nothing on GitHub).
   Editing `issue_field_values` after creation is reported as `Ready=False`/`SpecChangeOutsideCompareScope`
   and is not sent; reverting the edit clears it.
 - **`Label`'s `name` is its identity, and `color` is lower-case hex without the `#`.**
