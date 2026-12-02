@@ -44,6 +44,13 @@ paths:
                 # cannot be normalized to match (request-direction jq is not executed by the
                 # controller — only `alias` is), and an order-sensitive array compare would loop
                 # just the same. So they are sent once, at creation, and not reconciled after.
+                #
+                # issue_field_values is create-time only for the same reason (Diego, 2026-12-02), and is
+                # the case where the shapes differ most: the request takes [{field_id, value}], the
+                # response returns [{issue_field_id, issue_field_name, node_id, data_type, value, ...}],
+                # and a multi-select value comes back in multi_select_options (value null), not as the
+                # request's string array. A compared issue_field_values would never converge, so it is in
+                # the POST body only.
                 # Editing them on an existing CR has no effect; change them in GitHub, or with a
                 # narrower kind if one is ever needed.
                 labels:
@@ -137,10 +144,9 @@ paths:
           application/json:
             schema:
               type: object
-              # title, body, state and state_reason are the fields GitHub returns in the same shape it takes
-              # them; issue_field_values is the exception (see below). Only title, body and
-              # issue_field_values are ALSO spec fields, so the compared set under `updatable` is
-              # {title, body, issue_field_values}: oasgen builds the spec body from the create verb alone, and
+              # Exactly the four fields GitHub returns in the same shape it takes them. Only
+              # title and body are ALSO spec fields, so the compared set under `updatable` is
+              # {title, body}: oasgen builds the spec body from the create verb alone, and
               # state/state_reason are not in the create body.
               properties:
                 title:
@@ -165,41 +171,6 @@ paths:
                     - not_planned
                     - duplicate
                     - reopened
-                # As published, including the update-only rationale/suggest/confidence members.
-                issue_field_values:
-                  type: array
-                  description: An array of issue field values to set on this issue. Each field value must include the field ID and the value to set. Only users with push access can set field values for issues
-                  items:
-                    type: object
-                    properties:
-                      field_id:
-                        type: integer
-                        description: The ID of the issue field to set
-                      value:
-                        oneOf:
-                        - type: string
-                        - type: number
-                        - type: array
-                          items:
-                            type: string
-                        description: The value to set for the field. For multi-select fields, provide an array of option names.
-                      rationale:
-                        type: string
-                        description: Optional reasoning for setting this field value.
-                      suggest:
-                        type: boolean
-                        description: If `true`, the change is stored as a pending suggestion for human review rather than applied directly.
-                      confidence:
-                        type: string
-                        description: The confidence level for this field value choice.
-                        enum:
-                        - low
-                        - medium
-                        - high
-                    required:
-                    - field_id
-                    - value
-                    additionalProperties: false
       responses:
         '200':
           description: Response

@@ -208,6 +208,18 @@ exceptions:
   - type
   reason: GitHub returns these as objects where the request takes strings/integers, so as compared fields they would
     PATCH on every reconcile, forever. Sent once, at create. chart/assets/issue.yaml
+- row: 15a
+  category: B
+  kind: Issue
+  method: PATCH
+  path: /repos/{owner}/{repo}/issues/{issue_number}
+  deviation: dropped
+  fields:
+  - issue_field_values
+  restore: 'not restored: drift (GitHub returns a different shape; create-time only, Diego 2026-12-02)'
+  reason: 'GitHub takes [{field_id, value}] but returns [{issue_field_id, issue_field_name, node_id, data_type, value, ...}],
+    with multi-select values in multi_select_options, so as a compared field it would never converge and would PATCH on
+    every reconcile, forever. Sent once, at create. chart/assets/issue.yaml'
 - row: 15b
   category: C
   kind: Issue

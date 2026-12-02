@@ -11,14 +11,17 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
-## 2026-12-02 — Issue `issue_field_values` restored (PENDING MEASUREMENT)
+## 2026-12-02 — Issue `issue_field_values` restored on create only (PENDING MEASUREMENT)
 
-- **`Issue` create (`POST`) and update (`PATCH`) bodies carry `issue_field_values` again**, as GitHub's description declares
-  them at `github_oas_commit`, with the `value` `oneOf` string | number | string-array kept and no `default`. The two
-  category D entries (rows 14 and 15b) are removed from `hack/oas-adherence-exceptions.yaml`, so D is empty.
+- **`Issue` create (`POST`) body carries `issue_field_values` again**, as GitHub's description declares it at
+  `github_oas_commit`, with the `value` `oneOf` string | number | string-array kept and no `default`. It is create-time only,
+  like `labels` and `assignees` (Diego, 2026-12-02): GitHub takes `[{field_id, value}]` but returns
+  `[{issue_field_id, issue_field_name, node_id, data_type, value, ...}]` (multi-select values in `multi_select_options`),
+  so a compared field would never converge. The create entry (row 14, category D) is removed; the PATCH entry is now
+  category B (not restored: drift), so D is empty.
 - The claim under test: on current oasgen, crdgen renders such a union as `x-kubernetes-preserve-unknown-fields: true`
   with no `type`, which admits all three shapes (the blocker in oasgen-provider#563 was `type: object`).
-- Restored; measured on kind against oasgen-provider 1.8.2: <to be filled>.
+- `issue_field_values` on create only (like labels/assignees); measured on kind against oasgen-provider 1.8.2: <to be filled>.
 
 ## 2026-12-02 — findby filters on a mutable property of the target are a safety deviation
 
