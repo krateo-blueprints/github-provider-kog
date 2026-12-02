@@ -17,7 +17,8 @@ Curated history; release notes live in GitHub Releases.
   (safety), permanently.** The rule: a findby query parameter is safe to declare only when its value cannot
   disagree with the target's current state (an owner, an org, a parent scope, a page size). These filter on a
   mutable property of the target, so any bound value, from any source, can disagree with GitHub's current state.
-  That hides the object from findby, and observe then re-creates it into GitHub's 422. Binding under another name
+  That hides the object from findby, and observe then re-creates it into GitHub's 422. Such a filter can exclude the target, and a findby that excludes the target reports the resource as
+  absent (oasgen-provider#1090). Binding under another name
   would only give the same hazard another name.
 - **D now holds only the two `Issue` `issue_field_values` entries**, blocked on oasgen-provider#563.
 
