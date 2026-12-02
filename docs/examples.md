@@ -20,7 +20,7 @@ timestamp: 2026-09-09T00:00:00Z
   ```console
   $ kubectl apply -f chart/samples/configurations.yaml    # incl. RepositoryConfiguration
   $ kubectl apply -f chart/samples/test-repository.yaml
-  $ kubectl get repository test-demo-destination -n krateo-system \
+  $ kubectl get repositories.github.krateo.io test-demo-destination -n krateo-system \
       -o jsonpath='{.status.full_name} {.status.default_branch}{"\n"}'
   ```
 
@@ -94,7 +94,7 @@ derives from its name, which lands on `status.slug`:
 
 ```console
 $ kubectl apply -f chart/samples/test-team.yaml
-$ kubectl get team test-platform-engineering -n krateo-system \
+$ kubectl get teams.github.krateo.io test-platform-engineering -n krateo-system \
     -o jsonpath='{.status.slug}{"\n"}'
 $ kubectl apply -f chart/samples/test-teammembership.yaml
 $ kubectl apply -f chart/samples/test-teamrepo.yaml     # + test-repository.yaml first
@@ -125,7 +125,7 @@ need `admin:org` instead.
 
 ```console
 $ kubectl apply -f chart/samples/test-reporuleset.yaml
-$ kubectl get reporuleset test-demo-protect-main -n krateo-system \
+$ kubectl get reporulesets.github.krateo.io test-demo-protect-main -n krateo-system \
     -o jsonpath='{.status.id} {.status.enforcement}{"\n"}'
 ```
 
@@ -177,7 +177,7 @@ references the milestone by the **number** GitHub assigns, not by title:
 ```console
 $ kubectl apply -f chart/samples/test-label.yaml
 $ kubectl apply -f chart/samples/test-milestone.yaml
-$ kubectl get milestone test-demo-milestone -n krateo-system \
+$ kubectl get milestones.github.krateo.io test-demo-milestone -n krateo-system \
     -o jsonpath='{.status.number}{"\n"}'     # what spec.milestone on an Issue takes
 $ kubectl apply -f chart/samples/test-issue.yaml
 ```
@@ -205,7 +205,7 @@ configuration will not round-trip and the controller will `PATCH` it on every re
 
 ```console
 $ kubectl apply -f chart/samples/test-automatedsecurityfixes.yaml
-$ kubectl get automatedsecurityfixes test-demo-destination-dependabot \
+$ kubectl get automatedsecurityfixes.github.krateo.io test-demo-destination-dependabot \
     -n krateo-system -o jsonpath='{.status.enabled} {.status.paused}{"\n"}'
 ```
 

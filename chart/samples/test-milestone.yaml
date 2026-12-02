@@ -3,7 +3,7 @@
 # GitHub assigns the milestone NUMBER on create; it lands on `status.number`, and the get,
 # update and delete calls address the milestone through it (there is no milestone_number field
 # to set here). Read it back with:
-#   kubectl get milestone test-demo-milestone -n krateo-system -o jsonpath='{.status.number}'
+#   kubectl get milestones.github.krateo.io test-demo-milestone -n krateo-system -o jsonpath='{.status.number}'
 # That number is also what an Issue CR's `spec.milestone` takes.
 #
 # `due_on` is SET ON CREATE ONLY. Editing it here later has no effect: GitHub keeps only the
@@ -11,7 +11,7 @@
 # returns is not what was written and comparing the two could only PATCH forever. It is
 # therefore left out of the update body on purpose. Only the date part below matters, and what
 # GitHub actually stored is readable with:
-#   kubectl get milestone test-demo-milestone -n krateo-system -o jsonpath='{.status.due_on}'
+#   kubectl get milestones.github.krateo.io test-demo-milestone -n krateo-system -o jsonpath='{.status.due_on}'
 # (an Europe/Rome token writing 2026-12-31 will show 2026-12-30T23:00:00Z — the right day, in
 # its own timezone). To move a due date, change it on GitHub or recreate the CR.
 apiVersion: github.krateo.io/v2022-11-28

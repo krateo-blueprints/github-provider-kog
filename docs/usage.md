@@ -270,9 +270,18 @@ The status fields carry what the kinds that follow need: `full_name`, `clone_url
 `ssh_url`, `html_url` and the `default_branch` a ruleset or a branch protection binds to.
 
 ```console
-$ kubectl get repository test-demo-destination -n krateo-system \
+$ kubectl get repositories.github.krateo.io test-demo-destination -n krateo-system \
     -o jsonpath='{.status.full_name} {.status.default_branch}{"\n"}'
 ```
+
+> **Why the examples use qualified resource names.**
+> Every `kubectl` example here names the resource as `<plural>.github.krateo.io`
+> (`repositories.github.krateo.io`, not `repository`). Some oasgen releases tag each generated
+> kind **and** its `<Kind>Configuration` with the same category, the lowercase kind, so kubectl
+> expands a bare singular such as `kubectl get label my-label` to both resources and fails with
+> `error: you must specify only one resource`; without a name it silently lists both. A name
+> whose plural equals its singular (`automatedsecurityfixes`) is affected the same way. The
+> qualified plural resolves to exactly one resource on every oasgen release.
 
 ## Publishing a chart tree — not this chart's job
 
@@ -351,7 +360,7 @@ spec:
 ```
 
 ```console
-$ kubectl get team test-platform-engineering -n krateo-system \
+$ kubectl get teams.github.krateo.io test-platform-engineering -n krateo-system \
     -o jsonpath='{.status.slug}{"\n"}'
 ```
 
