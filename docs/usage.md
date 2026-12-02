@@ -726,7 +726,7 @@ spec:
   - `spec.sort` (`created`, `updated`, `popularity`, `long-running`) and `spec.direction` (`asc`,
     `desc`) are optional. They are sent only on this list request and only reorder it. The walk reads
     every page, so they cannot exclude a pull request. There is no default: leave them out and GitHub
-    applies its own order.
+    applies its own order. They take effect only while the pull request is being found (on create or adopt). Changing them on an existing PullRequest has no effect. From oasgen-provider 1.8.1 it is reported as Ready=False with reason SpecChangeOutsideCompareScope, and reverting the change clears it.
   - Up to chart 0.14.0 the list included them, so a new CR for a pair that had an older
     closed or merged pull request adopted that old one. It reported Ready with the old
     number, and the pull request it was written for was never opened. A create that never
