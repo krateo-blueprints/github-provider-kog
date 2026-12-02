@@ -71,10 +71,29 @@ paths:
                   description: 'The name of the issue type to associate with this issue. _NOTE: Only users with push access can set the type for new issues. The type is silently dropped otherwise._'
                   nullable: true
                   example: Epic
-                # NOT YET MODELLED: GitHub's `issue_field_values` (an array of {field_id, value}). Its
-                # `value` is oneOf string | number | string-array, and oasgen 0.56.0 renders a oneOf as
-                # `type: object`, which the apiserver would reject for every value GitHub accepts.
-                # Held until oasgen can express that union (oasgen-provider#563; deviation review row 14).
+                # GitHub's issue_field_values, as published (github/rest-api-description at hack/oas-adherence-exceptions.yaml
+                # github_oas_commit). Its `value` is a oneOf, kept as GitHub has it: no narrowing, no default.
+                issue_field_values:
+                  type: array
+                  description: An array of issue field values to set on this issue. Each field value must include the field ID and the value to set. Issue fields are only available for organization-owned repositories with the feature enabled. Field values are silently dropped otherwise.
+                  items:
+                    type: object
+                    properties:
+                      field_id:
+                        type: integer
+                        description: The ID of the issue field to set
+                      value:
+                        oneOf:
+                        - type: string
+                        - type: number
+                        - type: array
+                          items:
+                            type: string
+                        description: The value to set for the field. For multi-select fields, provide an array of option names.
+                    required:
+                    - field_id
+                    - value
+                    additionalProperties: false
       responses:
         '201':
           description: Response
@@ -118,9 +137,10 @@ paths:
           application/json:
             schema:
               type: object
-              # Exactly the four fields GitHub returns in the same shape it takes them. Only
-              # title and body are ALSO spec fields, so the compared set under `updatable` is
-              # {title, body}: oasgen builds the spec body from the create verb alone, and
+              # title, body, state and state_reason are the fields GitHub returns in the same shape it takes
+              # them; issue_field_values is the exception (see below). Only title, body and
+              # issue_field_values are ALSO spec fields, so the compared set under `updatable` is
+              # {title, body, issue_field_values}: oasgen builds the spec body from the create verb alone, and
               # state/state_reason are not in the create body.
               properties:
                 title:
@@ -145,6 +165,41 @@ paths:
                     - not_planned
                     - duplicate
                     - reopened
+                # As published, including the update-only rationale/suggest/confidence members.
+                issue_field_values:
+                  type: array
+                  description: An array of issue field values to set on this issue. Each field value must include the field ID and the value to set. Only users with push access can set field values for issues
+                  items:
+                    type: object
+                    properties:
+                      field_id:
+                        type: integer
+                        description: The ID of the issue field to set
+                      value:
+                        oneOf:
+                        - type: string
+                        - type: number
+                        - type: array
+                          items:
+                            type: string
+                        description: The value to set for the field. For multi-select fields, provide an array of option names.
+                      rationale:
+                        type: string
+                        description: Optional reasoning for setting this field value.
+                      suggest:
+                        type: boolean
+                        description: If `true`, the change is stored as a pending suggestion for human review rather than applied directly.
+                      confidence:
+                        type: string
+                        description: The confidence level for this field value choice.
+                        enum:
+                        - low
+                        - medium
+                        - high
+                    required:
+                    - field_id
+                    - value
+                    additionalProperties: false
       responses:
         '200':
           description: Response

@@ -194,17 +194,6 @@ exceptions:
   - sha
   reason: GitHub requires `sha`; the CR may instead name a source branch and the chart resolves the sha with a dependentLookup
     before the request is sent. chart/assets/gitref.yaml
-- row: '14'
-  category: D
-  kind: Issue
-  method: POST
-  path: /repos/{owner}/{repo}/issues
-  deviation: dropped
-  fields:
-  - issue_field_values
-  restore: 'blocked: oasgen-provider#563'
-  reason: 'Its `value` is oneOf string | number | string-array, which oasgen renders as `type: object`, so the apiserver
-    would refuse every value GitHub accepts. Held, not narrowed (Diego, 2026-11-10).'
 - row: 15a
   category: B
   kind: Issue
@@ -219,16 +208,6 @@ exceptions:
   - type
   reason: GitHub returns these as objects where the request takes strings/integers, so as compared fields they would
     PATCH on every reconcile, forever. Sent once, at create. chart/assets/issue.yaml
-- row: 15b
-  category: D
-  kind: Issue
-  method: PATCH
-  path: /repos/{owner}/{repo}/issues/{issue_number}
-  deviation: dropped
-  fields:
-  - issue_field_values
-  restore: 'blocked: oasgen-provider#563'
-  reason: As the create-body entry (row 14).
 - row: 15b
   category: C
   kind: Issue
