@@ -5,7 +5,7 @@
 # category  A safety: restoring it would let drift damage live objects
 #           B drift: GitHub does not echo it as sent, so a compared field would PATCH forever
 #           C modelling: a deliberate shape choice (renamed parameter, flattened union, ...)
-#           D unmodelled: no reason found; `restore` says where it is being restored, or why it is held
+#           D unmodelled: blocked upstream; `restore` names the blocking issue
 # row       the deviation review (2026-11-10) row; "new" = found by this check's nested comparison
 #
 # defaults: the asset `default`s, frozen (Diego, 2026-11-10). A CRD default is materialized into
@@ -146,20 +146,16 @@ exceptions:
     from every verb into the spec), so an author could set a filter that makes findby miss the object it is looking
     for, and observe would then re-create it. The paginator sets page/per_page on the URL itself.
 - row: 8b
-  category: D
+  category: A
   kind: Collaborator
   method: GET
   path: /repos/{owner}/{repo}/collaborators
   deviation: query-dropped
   fields:
   - permission
-  reason: oasgen merges a verb's query parameters into the spec, and `permission` is already a spec field (the
-    grant the PUT asks for). Declared on the findby list, the requested grant would be sent as a filter on the
-    permissions GitHub reports, which it computes across repo, team and org grants and which can differ from the
-    grant asked for; a filter that excludes the collaborator makes findby miss, and observe re-creates.
-    excludedSpecFields cannot separate the two meanings of one name. The paginator sets page/per_page on the URL
-    itself.
-  restore: 'held: name collides with spec.permission; not restorable without renaming one of them'
+  reason: >-
+    Safety, permanently: a findby query parameter is safe to declare only when its value cannot disagree with the target's current state (an owner, an org, a parent scope, a page size). This one filters on a mutable property of the target, so any bound value, from any source, can disagree with GitHub's current state; that hides the object from findby, and observe then re-creates it into GitHub's 422. Such a filter can exclude the target, and a findby that excludes the target reports the resource as absent (oasgen-provider#1090; see also #707 and #498). oasgen merges a verb's query parameters into the spec, and `permission` is already a spec field (the grant the PUT asks for). Declared on the findby list, the requested grant would be sent as a filter on the permissions GitHub reports, which it computes across repo, team and org grants and which can differ from the grant asked for; a filter that excludes the collaborator makes findby miss, and observe re-creates. excludedSpecFields cannot separate the two meanings of one name. The paginator sets page/per_page on the URL itself.
+  restore: 'not restored: filters on a mutable property of the target (safety); see oasgen-provider#1090'
 - row: 9b
   category: C
   kind: CustomProperty
@@ -418,7 +414,7 @@ exceptions:
     from every verb into the spec), so an author could set a filter that makes findby miss the object it is looking
     for, and observe would then re-create it. The paginator sets page/per_page on the URL itself.
 - row: 21b
-  category: D
+  category: A
   kind: PullRequest
   method: GET
   path: /repos/{owner}/{repo}/pulls
@@ -426,12 +422,9 @@ exceptions:
   fields:
   - base
   - head
-  reason: oasgen merges a verb's query parameters into the spec. `head` and `base` are already spec fields (the
-    branches), so declaring them on the findby list would send them as filters. GitHub documents the list `head`
-    filter as user:ref-name, which a bare branch is not, so the filter's effect is undocumented; one that excludes
-    the PR makes findby miss, and observe would re-create it into GitHub's 422. The paginator sets page/per_page
-    on the URL itself. `sort` and `direction` are restored (2026-12-02), as they only reorder the list findby walks.
-  restore: 'held: head/base collide with spec fields'
+  reason: >-
+    Safety, permanently: a findby query parameter is safe to declare only when its value cannot disagree with the target's current state (an owner, an org, a parent scope, a page size). This one filters on a mutable property of the target, so any bound value, from any source, can disagree with GitHub's current state; that hides the object from findby, and observe then re-creates it into GitHub's 422. Such a filter can exclude the target, and a findby that excludes the target reports the resource as absent (oasgen-provider#1090; see also #707 and #498). oasgen merges a verb's query parameters into the spec. `head` and `base` are already spec fields (the branches), so declaring them on the findby list would send them as filters. GitHub documents the list `head` filter as user:ref-name, which a bare branch is not, so the filter's effect is undocumented; one that excludes the PR makes findby miss, and observe would re-create it into GitHub's 422. The paginator sets page/per_page on the URL itself. `sort` and `direction` are restored (2026-12-02), as they only reorder the list findby walks.
+  restore: 'not restored: filters on a mutable property of the target (safety); see oasgen-provider#1090'
 - row: '22'
   category: B
   kind: PullRequest
@@ -583,18 +576,16 @@ exceptions:
     at creation (hack/assert-drift-invariants.py requires it). Enumerated public|private, the values a personal
     repository can have (`internal` is organization-only); Repository also allows internal.
 - row: '39'
-  category: D
+  category: A
   kind: UserRepository
   method: GET
   path: /user/repos
   deviation: query-dropped
   fields:
   - visibility
-  reason: oasgen merges a verb's query parameters into the spec. `visibility` is already a spec field (the create
-    body's), so declaring it on the findby list would send the requested visibility as a filter, and a repository
-    whose visibility was changed on GitHub would be filtered out, so findby misses and observe re-creates into GitHub's
-    422. The paginator sets page/per_page on the URL itself.
-  restore: 'held: visibility collides with a spec field'
+  reason: >-
+    Safety, permanently: a findby query parameter is safe to declare only when its value cannot disagree with the target's current state (an owner, an org, a parent scope, a page size). This one filters on a mutable property of the target, so any bound value, from any source, can disagree with GitHub's current state; that hides the object from findby, and observe then re-creates it into GitHub's 422. Such a filter can exclude the target, and a findby that excludes the target reports the resource as absent (oasgen-provider#1090; see also #707 and #498). oasgen merges a verb's query parameters into the spec. `visibility` is already a spec field (the create body's), so declaring it on the findby list would send the requested visibility as a filter, and a repository whose visibility was changed on GitHub would be filtered out, so findby misses and observe re-creates into GitHub's 422. The paginator sets page/per_page on the URL itself.
+  restore: 'not restored: filters on a mutable property of the target (safety); see oasgen-provider#1090'
 - row: 39a
   category: A
   kind: UserRepository
