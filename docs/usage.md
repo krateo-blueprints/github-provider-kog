@@ -1320,7 +1320,7 @@ Known issues in 1.8.1:
 ### On oasgen-provider 1.8.2
 
 Measured on kind against oasgen-provider 1.8.2 (2026-12-02), and compared with the same tests on
-1.8.1. Everything above is unchanged on older versions; this is what differs from 1.8.2.
+1.8.1. This section lists only what differs on 1.8.2; everything above still applies.
 
 - **One event per update.** A successful update now emits one Normal event, `UpdatedExternalResource`
   ("Successfully requested update of external resource"). The second Normal event, `ResourceUpdated`
