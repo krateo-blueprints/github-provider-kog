@@ -170,6 +170,16 @@ spec:
           # unless the mapping is in-place or another entry writes to that key. Without this identity
           # entry the mapping above would consume role_name, and status.role_name would silently
           # never populate.
+          #
+          # Why it works, and its limits (oasgen fieldmapping.go:104,
+          # `equalPath(r.src, r.dst) || dstKeys[pathKey(r.src)]`):
+          #   - The `spec.`/`status.` prefix is stripped before the comparison, so `status.role_name`
+          #     writes the body key `role_name`, which is what protects it.
+          #   - Protection is by EXACT path: an entry writing a parent key does not protect a nested
+          #     key under it.
+          #   - Protection is per action: the protecting entry must sit under the same verb (here
+          #     findby) as the consuming mapping; an entry under another verb protects nothing.
+          # Tracked upstream as oasgen-provider#1141.
           - inResponse: role_name
             inCustomResource: status.role_name
       - action: delete
