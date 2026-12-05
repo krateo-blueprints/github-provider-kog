@@ -303,6 +303,20 @@ def validate_examples(examples, rendered):
     return 2 if bad else 0
 
 
+def path_absent(obj, dotted):
+    """('instrument', parent) when the parent of the dotted path is not a dict in obj (a misspelt path or a
+    response without the parent would otherwise pass vacuously); ('present', parent) when the last key is in
+    the parent, a JSON null included; ('absent', parent) otherwise."""
+    *head, last = dotted.split(".")
+    parent = ".".join(head)
+    node = obj
+    for part in head:
+        node = node.get(part) if isinstance(node, dict) else None
+    if not isinstance(node, dict):
+        return "instrument", parent
+    return ("present" if last in node else "absent"), parent
+
+
 def admit(examples, rendered, context):
     """Apply the rendered CRDs of the example kinds and run every example server-side, dry-run."""
     if not context or not context.startswith("kind-"):
@@ -339,14 +353,15 @@ def admit(examples, rendered, context):
             print("FAIL: expected %s" % expect)
             status = status or 1
         elif admitted and absent:
-            node = json.loads(done.stdout)
-            for part in absent.split("."):
-                node = node.get(part) if isinstance(node, dict) else None
-            if node is not None:
-                print("FAIL: the admitted object has %s (defaulting added a field the CR never set): %r" % (absent, node))
+            verdict, parent = path_absent(json.loads(done.stdout), absent)
+            if verdict == "instrument":
+                print("INSTRUMENT: parent %s not in the admitted object" % parent)
+                return 2
+            if verdict == "present":
+                print("FAIL: the admitted object has %s (defaulting added a field the CR never set)" % absent)
                 status = status or 1
             else:
-                print("    ok: %s is absent from the admitted object" % absent)
+                print("    ok: %s is absent from the admitted object (parent %s present)" % (absent, parent))
         elif not admitted and message not in said:
             print("FAIL: refused, but the error does not contain %r" % message)
             status = status or 1
@@ -398,6 +413,17 @@ def self_test():
         ok = any("default" in p for p in problems)
         print("self-test %-40s %s" % (label, "ok" if ok else "WRONG"))
         if not ok:
+            failures.append(label)
+    # must_not_have: a misspelt path or a missing parent is an instrument failure, not a pass
+    doc = {"spec": {"rsc": {"strict": True, "nul": None}}}
+    for label, path, want in (("parent missing", "spec.rs.contexts", "instrument"),
+                              ("parent misspelt", "spec.rsc2.contexts", "instrument"),
+                              ("key present", "spec.rsc.strict", "present"),
+                              ("key present as null", "spec.rsc.nul", "present"),
+                              ("key absent, parent present", "spec.rsc.contexts", "absent")):
+        got = path_absent(doc, path)[0]
+        print("self-test %-40s %s" % ("must_not_have: " + label, "ok" if got == want else "WRONG"))
+        if got != want:
             failures.append(label)
     # --admit applies CRDs for real: without a kind- context it must stop before any kubectl call
     calls = []
