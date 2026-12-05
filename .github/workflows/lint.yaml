@@ -115,7 +115,9 @@ jobs:
       - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376
         with:
           node_image: kindest/node:v1.36.4
-      - run: python3 hack/assert-cel-rules.py --admit . "$RUNNER_TEMP/rendered.json"
+          cluster_name: cel-admit
+      # --admit applies CRDs for real, so it is given the kind cluster's context and refuses any other
+      - run: python3 hack/assert-cel-rules.py --admit --context kind-cel-admit . "$RUNNER_TEMP/rendered.json"
 
   # githubBaseUrl (GitHub Enterprise) must reach every RestDefinition as spec.serverURL, and only
   # when set: a kind that missed it would send the Enterprise token to api.github.com.
