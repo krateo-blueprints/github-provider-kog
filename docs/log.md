@@ -11,6 +11,13 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-05 — release-notes: shared workflow 2.3.2 -> 3.8.1, `announce` dispatch input
+
+- Pinned `krateo-platformops/.github` release-notes at b963a32 (3.8.1; the annotated tag dereferences to that commit). Inputs are
+  unchanged except the added optional `announce` (auto/true/false, default auto, passed as `|| 'auto'` because the reusable refuses
+  an empty value). A generation fallback now ends the run red instead of green; auto never announces a reclaim, and the Slack and
+  feed sinks require generated notes. Rehearsal: dispatch on an existing tag, expected red while the org's Claude quota is exhausted.
+
 ## 2026-12-05 — BranchProtection: `UnmodelledKeysPresent` warning is expected for contexts/checks
 
 - **Measured** (kind, oasgen-provider 1.8.4, throwaway repository, 2026-12-05): every `BranchProtection` create and update emits a
