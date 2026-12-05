@@ -8,8 +8,9 @@
 # down a nested call either, so ANTHROPIC_API_KEY would not arrive. Triggering at the top level gives
 # both natively — which is why this needs no PAT.
 #
-# Notes never fail a release: every sink in the reusable is independently guarded, and a missing or
-# expired credential skips the job with a warning rather than a red tick.
+# Notes never block a release: the release exists before generation runs, and every sink in the reusable
+# is independently guarded. A missing credential skips the job with a warning. A generation that falls
+# back to the factual body now ends the run RED (3.x), so the missing notes are seen; the release stays.
 name: release-notes
 
 on:
@@ -20,10 +21,20 @@ on:
       tag:
         description: "Tag to describe. Default: the ref that triggered this run."
         required: false
+      announce:
+        description: >-
+          auto (default), true or false. Whether Slack and the release feed are posted. auto announces
+          only when this run creates the release; a re-run on an existing tag never announces. true
+          announces regardless (meant for re-generating a release whose first notes fell back). false
+          never announces. Slack and the feed post only when notes were generated successfully.
+        required: false
+        type: choice
+        default: auto
+        options: [auto, "true", "false"]
 
 jobs:
   release-notes:
-    uses: krateo-platformops/.github/.github/workflows/release-notes.yaml@ce0789323d6a51a9928d574b420a0e57385c1498 # 2.3.2
+    uses: krateo-platformops/.github/.github/workflows/release-notes.yaml@b963a32a7dc993fb2b342f4b5caed765e6ec2fea # 3.8.1
     permissions:
       contents: write # the release body and the CHANGELOG commit
       id-token: write # claude-code-action's GitHub App auth; the reusable cannot grant itself this
@@ -38,3 +49,5 @@ jobs:
       SLACK_RELEASE_WEBHOOK: ${{ secrets.SLACK_RELEASE_WEBHOOK }}
     with:
       tag: ${{ github.event.inputs.tag || '' }}
+      # `|| 'auto'` is required: the reusable refuses an empty announce, and on a tag push this is empty.
+      announce: ${{ github.event.inputs.announce || 'auto' }}

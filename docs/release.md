@@ -67,6 +67,15 @@ the restoration path are in the [log](./log.md) and in
 [design-gitref](./design-gitref.md) / [design-repocontent](./design-repocontent.md) /
 [design-pullrequest](./design-pullrequest.md).
 
+## Release notes
+
+`release-notes.yaml` calls the organisation's reusable (3.8.1) on the tag push and generates the notes.
+Its manual dispatch takes an optional `announce` choice (`auto` default, `true`, `false`): `auto`
+announces to Slack and the feed only when the run creates the release, so a re-run on an existing
+tag never announces; `true` announces regardless (to re-generate a release whose first notes fell
+back); sinks post only when notes were generated. When generation falls back to the factual body the
+run now ends red, while the release itself stays published.
+
 ## Steps
 
 ```console
