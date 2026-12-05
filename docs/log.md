@@ -11,6 +11,14 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-05 — retracted-versions.yaml is validated in CI
+
+- **`lint.yaml` (job `config-chart-matches`) now runs `.github/scripts/check_retracted_versions.py`**, vendored from
+  `krateo-blueprints/krateo-gcp-blueprint` (code identical, docstring adapted), first its self-test and then the real file. The installer's retraction gate fails
+  closed on a malformed `retracted-versions.yaml`, so a bad entry must fail in this repository first. It checks that each entry
+  gives exactly one of `version`/`versions`, a non-empty list, a `use` that is not itself retracted, and only charts this
+  repository publishes (`github-provider-kog`, `github-provider-kog-config`, read from `Chart.yaml`). The file stays `retracted: []`.
+
 ## 2026-12-05 — Admission-time CEL rules: PullRequest title-or-issue, Environment prevent_self_review
 
 - **Two cross-field rules are now `x-kubernetes-validations` on the create/PUT body root of their assets.** `PullRequest`

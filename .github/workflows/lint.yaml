@@ -60,6 +60,11 @@ jobs:
           python-version: "3.12"
       - run: pip install pyyaml
       - run: python3 hack/assert-config-chart.py .
+      # retracted-versions.yaml is read by the installer's retraction gate, which fails closed on a
+      # malformed file. The validator is vendored from krateo-gcp-blueprint; its self-test proves each rule
+      # rejects its bad entry before the real file is checked against the charts named in Chart.yaml.
+      - run: python3 .github/scripts/check_retracted_versions.py --self-test
+      - run: python3 .github/scripts/check_retracted_versions.py
 
   # A status field is filled from the get (or findby) response, so a path that response schema does
   # not have stays empty forever while the resource reports Ready. Only this check notices.
