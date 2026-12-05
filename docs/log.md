@@ -11,6 +11,15 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-05 — BranchProtection: `UnmodelledKeysPresent` warning is expected for contexts/checks
+
+- **Measured** (kind, oasgen-provider 1.8.4, throwaway repository, 2026-12-05): every `BranchProtection` create and update emits a
+  Warning event, reason `UnmodelledKeysPresent`, naming `spec.required_status_checks: contexts` for a CR that sets `checks` and
+  `: checks` for one that sets `contexts`. The CRs reconciled correctly: one create PUT, zero updates over 6 observations, read-back
+  as declared (app pin kept); a contexts edit sent a body with `contexts` only. Documented as expected and harmless, with a warning
+  not to declare the field partial (the merge would add the other key and GitHub would answer 422). Upstream:
+  oasgen-provider#1133.
+
 ## 2026-12-05 — BranchProtection: `required_status_checks.checks` modelled; exactly one of contexts/checks
 
 - **`checks` (`[{context, app_id}]`) is modelled** beside `contexts`, item schema as GitHub declares it (`context` required,
