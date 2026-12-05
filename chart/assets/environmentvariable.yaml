@@ -109,8 +109,9 @@ components:
       required: true
       schema:
         type: string
-    # Environment names may contain characters that need escaping; GitHub decodes %2F and
-    # friends, so a multi-segment or spaced environment name is not a blocker.
+    # Names with '/', space or '+' work because the controller escapes the path parameter once.
+    # GitHub needs the %2F: a literal '/' is not found (404), the escaped form reads 200. A '+' is
+    # sent bare and read as a literal plus. Measured 2026-12-05; other characters are untested.
     environment_name:
       name: environment_name
       in: path

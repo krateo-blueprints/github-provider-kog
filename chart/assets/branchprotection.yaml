@@ -223,8 +223,9 @@ components:
       required: true
       schema:
         type: string
-    # A multi-segment branch name (release/1.0) is fine: the controller percent-escapes every path
-    # parameter, and GitHub decodes %2F back into the branch name.
+    # A multi-segment branch name (release/1.0) is fine: the controller escapes each path parameter
+    # once ('/' -> %2F) and GitHub resolves it to the branch (measured 2026-12-05: the %2F form
+    # returned 200 with the same body as the literal-slash form).
     branch:
       name: branch
       in: path
