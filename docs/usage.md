@@ -493,7 +493,14 @@ spec:
   `required_status_checks.contexts` and `.checks` (`checks` entries are `{context, app_id}`;
   `app_id` pins the GitHub App): both, or neither, is GitHub's 422. oasgen-provider 1.8.4 and
   later refuse it at admission; older oasgen drops the rule silently and the 422 surfaces on the
-  CR instead.
+  CR instead. On 1.8.4 every `BranchProtection` create and update also emits a Warning event,
+  reason `UnmodelledKeysPresent` ("the vendor holds keys this CR does not express ... spec.required_status_checks: contexts",
+  or `: checks` for a CR that sets `contexts`). For this kind it is **expected and harmless**: `contexts` and `checks`
+  are two views of one list that GitHub derives from each other, GitHub refuses a PUT carrying both (422), and nothing
+  is lost by not sending the other. Do not work around it, and do not declare the field partial: oasgen's partial-field
+  merge would overlay GitHub's current value of the other key into the body and trigger that 422. Upstream tracks
+  declaring derived keys as [oasgen-provider#1133](https://github.com/krateo-platformops/oasgen-provider/issues/1133).
+  The same warning stays meaningful on other kinds (a webhook `config` key, say).
 - **Webhook secrets sit in the CR in clear text, and the CR owns them.** `config.secret`
   is the HMAC key GitHub signs deliveries with and there is no Secret-backed field for it,
   so treat `RepoWebhook` / `OrgWebhook` CRs as sensitive — or leave it out and verify
