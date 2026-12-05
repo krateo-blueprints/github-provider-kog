@@ -55,10 +55,16 @@ paths:
                     Required unless `title` is specified.
                   format: int64
               # GitHub requires only head and base: `title` is required unless `issue` is given, a
-              # cross-field rule a CRD cannot express (oasgen-provider#396), so neither is required here.
+              # cross-field rule, so neither is in `required`. The rule is a CEL validation on the
+              # body root (which becomes `spec`): enforced at admission from oasgen-provider 1.8.4
+              # (measured 2026-12-05). Older oasgen drops it silently, and GitHub's 422 is then the
+              # only check. hack/assert-cel-rules.py proves it reaches the rendered CRD.
               required:
                 - head
                 - base
+              x-kubernetes-validations:
+                - rule: "has(self.title) || has(self.issue)"
+                  message: "title is required unless issue is given (GitHub refuses the create otherwise)"
       responses:
         '201':
           description: Response

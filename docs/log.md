@@ -11,6 +11,20 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-05 — Admission-time CEL rules: PullRequest title-or-issue, Environment prevent_self_review
+
+- **Two cross-field rules are now `x-kubernetes-validations` on the create/PUT body root of their assets.** `PullRequest`
+  refuses a spec with neither `title` nor `issue` (`has(self.title) || has(self.issue)`), and `Environment` refuses
+  `prevent_self_review: true` without a non-empty `reviewers` list. Both are enforced at admission from oasgen-provider 1.8.4
+  (measured 2026-12-05) and dropped silently on older oasgen, where GitHub's 422 (PullRequest) or a CR that never converges
+  (Environment) remain the only checks. No behaviour change on older oasgen. `head`/`base` stay `required`; no `maxItems`.
+- **New CI check `hack/assert-cel-rules.py`** (with `hack/render_crds.py`, `hack/cel-rule-examples.yaml`): it renders the chart
+  through oasgen-render 1.8.4 (pinned by digest) and requires every authored rule in the generated CRD, because oasgen drops a
+  rule the apiserver would refuse to compile and reports it only as a render warning (oasgen-provider#1121). It also fails a
+  vacuous rule (a `has()` on a field the CRD requires) and runs each rule's refused/admitted examples with
+  `kubectl create --dry-run=server` on a kind cluster.
+- **BranchProtection `checks` is not in this change** and stays held.
+
 ## 2026-12-02 — Issue `issue_field_values` restored on create only (PENDING MEASUREMENT)
 
 - **`Issue` create (`POST`) body carries `issue_field_values` again**, as GitHub's description declares it at
