@@ -11,6 +11,31 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-05 — fix(chart): oasgen-provider floor raised to 1.5.0; CI admits every RestDefinition against it
+
+Chart 0.17.0 (#152, c1853f7) made `rd-collaborator.yaml` and `rd-userrepository.yaml` set
+`identifierComparison: caseFold` on a verb. That `RestDefinition` field exists from oasgen-provider 1.5.0, but chart
+0.17.0 through 0.21.0 kept declaring `>= 0.76.0, != 0.77.0`. Measured 2026-12-05: a server-side dry run with
+`--validate=strict` of main's 32 RestDefinitions against the published oasgen-provider-crds chart accepts 30 of 32 on
+0.98.0 (both refused: `strict decoding error: unknown field "spec.resource.verbsDescription[2].identifierComparison"`),
+30 of 32 on 1.4.0 (same), 32 of 32 on 1.5.0; on every run a wrong-type field and an unknown field were both refused.
+
+Decision (owner): the floor is `>= 1.5.0` (the 0.77.0 exclusion is implied and dropped). The tags cannot be re-cut, so
+0.17.0 through 0.21.0 are documented as a known issue in `docs/upgrading.md`, with no retraction.
+
+Also measured, BranchProtection on oasgen 0.98.0 with chart 0.21.0: `contexts` only, and `checks` with and without
+`app_id`, all converge (1 create PUT, a control edit is 1 PUT). A CR with both `contexts` and `checks`, or neither, is
+admitted below 1.8.4 (no CEL), GitHub answers 422, the CR shows `create failed: ... 422` and is never Ready, nothing is
+written (read-back 404 "Branch not protected"), but the controller retries the create: 46 refused PUTs per CR in about 7
+minutes (about 6 per minute), which spends the token's GitHub rate limit. From 1.8.4 such CRs are refused at admission.
+The CEL rules stay optional, not part of the floor; usage and api docs now state the retry cost.
+
+New CI guard (`hack/floor-admit.sh`, steps of the `oas-adherence` job, which already has a kind cluster): it reads the
+floor from the `krateo.io/requires-oasgen-provider` annotation, installs the oasgen-provider-crds chart at that version
+in its own kind cluster, and requires every rendered RestDefinition to pass a server-side strict dry run, with two
+controls that must be refused (wrong type, unknown field). A negative control runs the same admission against 1.4.0 and
+requires at least one refusal, so a blind guard fails.
+
 ## 2026-12-05 — Collaborator: fieldMapping retention rule scope recorded (comment only)
 
 - The comment above the `status.role_name` identity entry in `rd-collaborator.yaml` now records the exact scope of oasgen's retention

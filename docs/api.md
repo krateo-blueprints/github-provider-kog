@@ -45,12 +45,12 @@ oasgen-provider watches the **32** `RestDefinition`s and generates the CRDs belo
 (added by oasgen from the OpenAPI `securityScheme`) naming the `<Kind>Configuration` that
 holds its token wiring.
 
-**oasgen-provider ≥ 0.76.0 is required, except 0.77.0.** 0.76.0 is where a create whose outcome is unknown stops at `CreateOutcomeUnknown` instead of being sent again ([#746](https://github.com/krateo-platformops/oasgen-provider/issues/746)); below it, `Issue`, `RepoDeployment` and a draft `Release` can leave duplicates on GitHub ([usage](./usage.md#work-tracking--issues-releases-deployments)). 0.77.0 is excluded: on it a `PullRequest`, `Collaborator` or `UserRepository` whose create outcome is unknown shows `Creating` forever instead of `CreateOutcomeUnknown`, so nothing prompts anyone to act ([#758](https://github.com/krateo-platformops/oasgen-provider/issues/758), fixed in 0.78.0; [usage](./usage.md#a-cr-stuck-after-an-unknown-create)). The previous floor, 0.61.0, is where oasgen-provider refuses to uninstall a generated CRD whose instances it cannot count when a RestDefinition is removed ([#576](https://github.com/krateo-platformops/oasgen-provider/issues/576)); below it, narrowing `kinds` or uninstalling the chart can cascade-delete live CRs ([usage](./usage.md#keeping-a-repository-when-its-cr-is-deleted)). Earlier floors: 0.52.0 adds `RestDefinition.spec.serverURL`, which
+**oasgen-provider ≥ 1.5.0 is required.** 1.5.0 is where `RestDefinition` gains `identifierComparison`, which `Collaborator` and `UserRepository` set since chart 0.17.0 ([#152](https://github.com/krateo-blueprints/github-provider-kog/pull/152)); below it a strict client refuses those two RestDefinitions and a non-strict install drops the field ([known issue](./upgrading.md#known-issue-chart-0170-to-0210-declare-an-oasgen-provider-floor-that-is-too-low)). The floor was 0.76.0 before that: 0.76.0 is where a create whose outcome is unknown stops at `CreateOutcomeUnknown` instead of being sent again ([#746](https://github.com/krateo-platformops/oasgen-provider/issues/746)); below it, `Issue`, `RepoDeployment` and a draft `Release` can leave duplicates on GitHub ([usage](./usage.md#work-tracking--issues-releases-deployments)). 0.77.0 was excluded separately, and the floor now implies it: on it a `PullRequest`, `Collaborator` or `UserRepository` whose create outcome is unknown shows `Creating` forever instead of `CreateOutcomeUnknown`, so nothing prompts anyone to act ([#758](https://github.com/krateo-platformops/oasgen-provider/issues/758), fixed in 0.78.0; [usage](./usage.md#a-cr-stuck-after-an-unknown-create)). An earlier floor, 0.61.0, is where oasgen-provider refuses to uninstall a generated CRD whose instances it cannot count when a RestDefinition is removed ([#576](https://github.com/krateo-platformops/oasgen-provider/issues/576)); below it, narrowing `kinds` or uninstalling the chart can cascade-delete live CRs ([usage](./usage.md#keeping-a-repository-when-its-cr-is-deleted)). Earlier floors: 0.52.0 adds `RestDefinition.spec.serverURL`, which
 `githubBaseUrl` sets for GitHub Enterprise ([configuration](./configuration.md)). 0.38.0 is where the `GitRef` pattern admission
 guard reaches the generated CRD ([#249](https://github.com/krateo-platformops/oasgen-provider/issues/249)/#250);
 `GitRef`'s create resolves its base sha with a `dependentLookups` chain that landed in
 0.36.0; the `compareScope: updatable` that 25 of the 32 kinds declare needs ≥ 0.23.0, a
-floor now subsumed by 0.76.0 ([configuration](./configuration.md)).
+floor now subsumed by 1.5.0 ([configuration](./configuration.md)).
 
 **All 32 kinds are native.** Every verb goes straight to `api.github.com`, and the
 normalizations GitHub's REST inconsistencies demand are expressed in the RestDefinition
@@ -386,7 +386,7 @@ that sets both, or neither, with 422 (measured 2026-12-05), so the asset states
 `has(self.contexts) != has(self.checks)` as an `x-kubernetes-validations` rule on
 `required_status_checks`, and `contexts` is no longer `required` (GitHub accepts `checks`
 with `contexts` omitted). The rule is **enforced at admission from oasgen-provider 1.8.4**;
-older oasgen drops it silently, and GitHub's own 422 then surfaces on the CR instead. GET returns
+older oasgen drops it silently, and GitHub's own 422 then surfaces on the CR instead. Below 1.8.4 an invalid CR (both, or neither) is admitted, GitHub answers 422 and the CR shows `create failed: ... 422` and is never Ready, but the controller retries the create: measured 2026-12-05 on oasgen-provider 0.98.0, 46 refused PUTs per CR in about 7 minutes (about 6 per minute per invalid CR), which spends the token's GitHub rate limit; nothing is written (the read-back is 404 "Branch not protected"). Delete or fix such a CR promptly. GET returns
 both forms, derived from each other, with `app_id` null for an unpinned check. The get
 `responseTransform` returns both, sorted (`contexts` as strings, `checks` by `context`), and the
 comparison walks only the keys the CR sets, so the form a CR does not use, and an omitted
@@ -458,7 +458,7 @@ them. The `required_status_checks` `checks` (`app_id`) form is modelled too (abo
   deletes the label, and with it its issue associations) and create a new one.
 - **`PullRequest` needs `title` or `issue`.** GitHub requires only `head` and `base`, with `title` required
   unless `issue` is given; a CEL rule on the spec refuses a PullRequest with neither, enforced at admission from
-  oasgen-provider 1.8.4 (measured 2026-12-05); dropped silently on older oasgen, where GitHub's 422 is the only check.
+  oasgen-provider 1.8.4 (measured 2026-12-05); dropped silently on older oasgen, where GitHub's 422 is the only check (for `BranchProtection` contexts/checks, a 422 is also retried, about 6 refused PUTs per minute per invalid CR against the token's rate limit; see `required_status_checks` below).
 - **`PullRequest` has no delete verb, and cannot be closed from its spec either.** GitHub's
   REST API has no endpoint that deletes a pull request. Unlike `Issue`, it also cannot close
   one: `state` lives in the PATCH body only, and the CRD spec is built from the CREATE body
