@@ -123,6 +123,16 @@ jobs:
           cluster_name: cel-admit
       # --admit applies CRDs for real, so it is given the kind cluster's context and refuses any other
       - run: python3 hack/assert-cel-rules.py --admit --context kind-cel-admit . "$RUNNER_TEMP/rendered.json"
+      # The chart must be admitted by the oasgen-provider it DECLARES (krateo.io/requires-oasgen-provider).
+      # Chart 0.17.0 to 0.21.0 set identifierComparison, a RestDefinition field from oasgen-provider 1.5.0,
+      # under a 0.76.0 floor: 30/32 RestDefinitions were admitted on 0.98.0 and 1.4.0, 32/32 on 1.5.0.
+      # Same kind cluster, not a second one: --admit only creates the github.krateo.io CRDs, and
+      # floor-admit installs the restdefinitions CRD itself, refuses a cluster that already has it, and
+      # removes it between versions and on exit (a version swap needs that anyway). It reads the floor
+      # from Chart.yaml, requires N of N strict server-side dry runs there, two controls refused, and
+      # oasgen-provider-crds 1.4.0 (negative control) to refuse at least one RestDefinition. Nothing new
+      # is installed: helm is the runner's, as in render_crds.py, and kubectl is the one kind-action set up.
+      - run: hack/floor-admit.sh --context kind-cel-admit .
 
   # githubBaseUrl (GitHub Enterprise) must reach every RestDefinition as spec.serverURL, and only
   # when set: a kind that missed it would send the Enterprise token to api.github.com.

@@ -22,6 +22,24 @@ is destroyed. But the new shape never takes until you perform the migration belo
 > arriving owned). Same ordering, same gates, same halt triggers on both; the shape differences are called
 > out inline. Both are now on installer build 0.3.473 at `identifiers: [head, base]`.
 
+## Known issue: chart 0.17.0 to 0.21.0 declare an oasgen-provider floor that is too low
+
+Chart 0.17.0 through 0.21.0 declare `krateo.io/requires-oasgen-provider: ">= 0.76.0, != 0.77.0"` but need
+**oasgen-provider >= 1.5.0**. Since 0.17.0 ([#152](https://github.com/krateo-blueprints/github-provider-kog/pull/152))
+`Collaborator` and `UserRepository` set `identifierComparison: caseFold` on a verb, a `RestDefinition` field that exists
+from oasgen-provider 1.5.0. Measured 2026-12-05: a server-side `kubectl apply --dry-run=server --validate=strict` of the
+32 RestDefinitions against the published `oasgen-provider-crds` chart accepts 30 of 32 on 0.98.0 and 1.4.0 (both refused:
+`strict decoding error: unknown field "spec.resource.verbsDescription[2].identifierComparison"`) and 32 of 32 on 1.5.0.
+
+Below 1.5.0 a strict client refuses the two RestDefinitions, so `Collaborator` and `UserRepository` do not appear. A
+non-strict install drops the field, and Collaborator login and UserRepository name match case-sensitively again, so a CR
+whose spelling differs in case from GitHub's does not converge. Nothing else changes.
+
+The tags cannot be re-cut and are not retracted. Run oasgen-provider >= 1.5.0 with any of them. The release after 0.21.0
+declares `>= 1.5.0` (the 0.77.0 exclusion is implied), so the installer's floor gate refuses a pin beside an older
+oasgen-provider, and CI now admits every RestDefinition against the oasgen-provider-crds chart at the declared floor
+(`hack/floor-admit.sh`).
+
 ## Pre-roll gate: does this release cross an immutable field?
 
 Before rolling a new version onto an existing cluster, check — for **every** RestDefinition in the
