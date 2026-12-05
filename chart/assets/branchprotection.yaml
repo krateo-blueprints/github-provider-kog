@@ -45,21 +45,52 @@ paths:
                   properties:
                     strict:
                       type: boolean
-                    # `contexts` is the check-name list. GitHub's newer `checks` form (context +
-                    # app_id) is deliberately NOT modelled: the API returns BOTH forms and keeps
-                    # them derived from each other, so exposing both would ask the author to keep
-                    # two representations of one list in sync.
+                    # Required status checks, in one of TWO spellings; set EXACTLY ONE.
+                    #   contexts  the check-name list (GitHub marks it deprecated).
+                    #   checks    the same list as {context, app_id}: app_id pins the check to the
+                    #             GitHub App that must provide it (omit it to let GitHub pick the app
+                    #             that recently provided the check; -1 allows any app).
+                    # GitHub's own description marks `contexts` required (with `strict`); GitHub does
+                    # not enforce that, so it is not required here (oas-adherence-exceptions.yaml).
+                    #
+                    # MEASURED 2026-12-05 (PUT on a throwaway repository): contexts only 200; checks
+                    # only, contexts OMITTED, 200; contexts [] with checks 422; contexts with checks
+                    # 422; strict alone 422. GitHub enforces EXACTLY ONE of the two. The rule below
+                    # states that at admission (from oasgen-provider 1.8.4, which copies it into the
+                    # generated CRD; older oasgen drops it silently and GitHub's 422 is then the only
+                    # check). GET always returns BOTH forms, derived from each other; a contexts-only
+                    # PUT yields checks[].app_id null, and so does a checks entry without app_id.
+                    # A pinned check followed by a contexts-only PUT naming the same context KEPT its
+                    # app_id (one case; a changed list was not tested).
+                    #
+                    # DRIFT. The get responseTransform returns both forms, but the comparison walks
+                    # only the keys the CR sets, so the form the CR does not use is never compared. An
+                    # omitted app_id inside a `checks` entry is not compared either.
                     #
                     # ORDER MATTERS. The drift comparison is order-sensitive on arrays, and the
-                    # get responseTransform sorts this list, so write the contexts SORTED —
-                    # otherwise every reconcile reports drift and re-PUTs the same document.
+                    # get responseTransform sorts contexts (as strings) and checks (by context), so
+                    # write each list SORTED - otherwise every reconcile reports drift and re-PUTs the
+                    # same document. No maxItems: a bound multiplies the CRD validation cost.
                     contexts:
                       type: array
                       items:
                         type: string
+                    checks:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          context:
+                            type: string
+                          app_id:
+                            type: integer
+                        required:
+                          - context
                   required:
                     - strict
-                    - contexts
+                  x-kubernetes-validations:
+                    - rule: "has(self.contexts) != has(self.checks)"
+                      message: "set exactly one of contexts or checks (GitHub refuses both, and neither, with 422)"
                 # Defaulted so the assembled body is NEVER empty. rest-dynamic-controller skips a
                 # requestTransform on an empty body (fieldmapping.ApplyRequestTransform returns
                 # early), and an empty body would then reach GitHub without the four required
@@ -263,6 +294,17 @@ components:
               type: array
               items:
                 type: string
+            # Both forms are returned (GitHub derives each from the other); app_id is null when the
+            # check is not pinned to an app.
+            checks:
+              type: array
+              items:
+                type: object
+                properties:
+                  context:
+                    type: string
+                  app_id:
+                    type: integer
         enforce_admins:
           type: boolean
         required_pull_request_reviews:

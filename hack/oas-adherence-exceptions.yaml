@@ -68,13 +68,13 @@ exceptions:
   kind: BranchProtection
   method: PUT
   path: /repos/{owner}/{repo}/branches/{branch}/protection
-  deviation: dropped
+  deviation: required-dropped
   fields:
-  - required_status_checks.checks
-  restore: 'blocked: oasgen-provider#396'
-  reason: GitHub returns `checks` and `contexts` and derives each from the other; exposing both asks the author
-    to keep two spellings of one list in sync, and setting both differently loops. Needs a cross-field rule (oasgen-provider#396).
-    chart/assets/branchprotection.yaml
+  - required_status_checks.contexts
+  reason: 'The GitHub description requires `contexts` beside `strict`, but GitHub accepts a PUT with `contexts` omitted when `checks`
+    is given (200, measured 2026-12-05 on a throwaway repository) and refuses both, or neither, with 422. `checks` is the
+    other spelling of the same list, so the asset leaves both optional and states "exactly one" as a CEL rule on the object
+    (oasgen-provider >= 1.8.4). chart/assets/branchprotection.yaml'
 - row: 4a
   category: B
   kind: CodeSecurityConfig

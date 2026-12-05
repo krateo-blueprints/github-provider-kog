@@ -11,6 +11,23 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-05 — BranchProtection: `required_status_checks.checks` modelled; exactly one of contexts/checks
+
+- **`checks` (`[{context, app_id}]`) is modelled** beside `contexts`, item schema as GitHub declares it (`context` required,
+  `app_id` integer, no `default`, no `maxItems`). `contexts` is no longer `required` (`strict` is), and the object carries
+  `has(self.contexts) != has(self.checks)` as an `x-kubernetes-validations` rule. Enforced at admission from oasgen-provider
+  1.8.4; older oasgen drops it silently and GitHub's 422 surfaces on the CR.
+- **Measured** (PUT, throwaway repository, 2026-12-05): contexts only 200; checks only, contexts omitted, 200; `contexts: []` with
+  checks 422; contexts with checks 422; strict alone 422. GET returns both forms; a contexts-only PUT or a check without `app_id`
+  gives `app_id` null. A pinned check followed by a contexts-only PUT naming the same context kept its `app_id` (a changed list
+  was not tested).
+- **Drift**: the get `responseTransform` now also returns `checks` (sorted by `context`, `app_id` kept). The comparison walks only the
+  CR's keys (read in rest-dynamic-controller `comparison.go`), so a contexts-only CR does not compare `checks`, a checks-only CR
+  does not compare `contexts`, and an entry without `app_id` is compared on `context` alone. Not measured live: a reconcile on a real
+  repository, `app_id: -1`, and a contexts PUT that changes the list.
+- Adherence: the exception for the dropped `checks` is removed; a `required-dropped` exception for `contexts` cites the measurement.
+  The "DATA LOSS - capability gap" row for `checks` is gone from the configuration page.
+
 ## 2026-12-05 — retracted-versions.yaml is validated in CI
 
 - **`lint.yaml` (job `config-chart-matches`) now runs `.github/scripts/check_retracted_versions.py`**, vendored from

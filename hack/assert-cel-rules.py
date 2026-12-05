@@ -13,9 +13,14 @@ warnings:
   - fail if the render errors mention x-kubernetes-validations at all;
   - fail a VACUOUS rule: a field the rule tests with has(self.X) that is in the `required` list of the
     object the rule lands on is always present, so `has(self.title) || has(self.issue)` could never refuse.
+    A CRD `default` does the same: the apiserver defaults BEFORE validating, so a field that carries a
+    `default` (or whose object's `default` names it) is always present too, and the defaulted value
+    would also re-enter the request body. Both are refused.
 
 Presence in the CRD does not prove a rule works, so hack/cel-rule-examples.yaml also holds, per rule, CRs
-that must be refused (with a message substring) and CRs that must be admitted. Offline, --validate-examples
+that must be refused (with a message substring) and CRs that must be admitted. An example may name
+`must_not_have: <dotted path>`: with --admit the dry-run response (-o json) must not contain that
+path, which is how defaulting (a field the CR never set appearing in the stored object) is observed. Offline, --validate-examples
 checks every example against the rendered CRD's structural schema (a CR that fails structurally is refused
 before CEL runs, which would make a refusal meaningless). In CI, --admit applies the rendered CRDs of the
 kinds in that file to a cluster and runs each example with `kubectl create --dry-run=server`.
@@ -92,7 +97,9 @@ def expected_crd_path(location):
 
 
 def crd_rules(crd):
-    """{(rule, message): [(crd path, required list of that object), ...]} for every validation entry in a CRD's schemas."""
+    """{(rule, message): [(crd path, required list of that object, defaulted fields), ...]} for every validation
+    entry in a CRD's schemas. A defaulted field is one of the object's properties that carries a `default`, or a
+    key of the object's own `default` value."""
     found = {}
 
     def walk(node, path):
@@ -100,8 +107,12 @@ def crd_rules(crd):
             for k, v in node.items():
                 if k == KEY and isinstance(v, list):
                     for entry in v:
+                        defaulted = {n for n, sub in (node.get("properties") or {}).items()
+                                     if isinstance(sub, dict) and "default" in sub}
+                        if isinstance(node.get("default"), dict):
+                            defaulted |= set(node["default"])
                         found.setdefault((entry.get("rule"), entry.get("message")), []).append(
-                            (path, node.get("required") or []))
+                            (path, node.get("required") or [], sorted(defaulted)))
                 elif k == "properties" and isinstance(v, dict):
                     for name, sub in v.items():
                         walk(sub, path + "." + name)
@@ -116,7 +127,7 @@ def crd_rules(crd):
     for version in crd["spec"].get("versions", []):
         schema = (version.get("schema") or {}).get("openAPIV3Schema") or {}
         walk(schema, "")
-    return {k: [(p.lstrip("."), req) for p, req in v] for k, v in found.items()}
+    return {k: [(p.lstrip("."), req, dfl) for p, req, dfl in v] for k, v in found.items()}
 
 
 def check(assets, rendered):
@@ -145,10 +156,14 @@ def check(assets, rendered):
             if hits:
                 paths = [h[0] for h in hits]
                 rows.append((name, location, rule, "%s %s" % (crd["spec"]["names"]["kind"], ", ".join(paths))))
-                for path, required in hits:
+                for path, required, defaulted in hits:
                     used = sorted(set(re.findall(r"has\(self\.([A-Za-z0-9_]+)\)", rule)))
-                    print("  required at %s %s: %s; rule tests has(): %s" % (crd["spec"]["names"]["kind"], path, required, used))
+                    print("  required at %s %s: %s; defaulted: %s; rule tests has(): %s"
+                          % (crd["spec"]["names"]["kind"], path, required, defaulted, used))
                     for field in used:
+                        if field in defaulted:
+                            problems.append("%s %s: VACUOUS, has(self.%s) is always true because %s carries a default in the CRD at %s"
+                                            % (name, location, field, field, path))
                         if field in required:
                             problems.append("%s %s: VACUOUS, has(self.%s) is always true because %s is in the required list at %s"
                                             % (name, location, field, field, path))
@@ -160,6 +175,45 @@ def check(assets, rendered):
         if KEY in str(e.get("message", "")) or KEY in str(e.get("field", "")):
             problems.append("render error mentions %s: %s %s" % (KEY, e.get("restDefinition"), e.get("message")))
     return rows, problems
+
+
+# Positive control for the default scan: this chart's BranchProtection asset defaults enforce_admins to
+# false on purpose (frozen, see hack/oas-adherence-exceptions.yaml). The scan must report it, or the
+# scan itself is broken; no rule tests enforce_admins with has(), so it is never a problem in itself.
+DEFAULT_CONTROL = ("BranchProtection", "spec.enforce_admins")
+
+
+def defaults_in(crd):
+    """[(path, value)] for every `default` in a CRD's schema."""
+    found = []
+
+    def walk(node, path):
+        if isinstance(node, dict):
+            if "default" in node:
+                found.append((path.lstrip("."), node["default"]))
+            for k, v in (node.get("properties") or {}).items():
+                walk(v, path + "." + k)
+            if isinstance(node.get("items"), dict):
+                walk(node["items"], path + "[]")
+
+    for version in crd["spec"].get("versions", []):
+        walk((version.get("schema") or {}).get("openAPIV3Schema") or {}, "")
+    return found
+
+
+def report_defaults(rendered):
+    """Print the CRD defaults of the kinds that carry a rule's kind; return problems for a blind scan."""
+    seen = {}
+    for kind, crd in crds_by_kind(rendered).items():
+        for path, value in defaults_in(crd):
+            seen.setdefault(kind, []).append((path, value))
+    for kind in ("BranchProtection", "Environment", "PullRequest"):
+        print("defaults in the rendered %s CRD: %s" % (kind, seen.get(kind) or "none"))
+    kind, path = DEFAULT_CONTROL
+    if not any(p == path for p, _ in seen.get(kind, [])):
+        return ["default scan control failed: no default reported at %s %s, so the scan is broken" % (kind, path)]
+    print("default scan control ok: %s %s is defaulted and was reported" % (kind, path))
+    return []
 
 
 def report(rows, problems):
@@ -249,6 +303,20 @@ def validate_examples(examples, rendered):
     return 2 if bad else 0
 
 
+def path_absent(obj, dotted):
+    """('instrument', parent) when the parent of the dotted path is not a dict in obj (a misspelt path or a
+    response without the parent would otherwise pass vacuously); ('present', parent) when the last key is in
+    the parent, a JSON null included; ('absent', parent) otherwise."""
+    *head, last = dotted.split(".")
+    parent = ".".join(head)
+    node = obj
+    for part in head:
+        node = node.get(part) if isinstance(node, dict) else None
+    if not isinstance(node, dict):
+        return "instrument", parent
+    return ("present" if last in node else "absent"), parent
+
+
 def admit(examples, rendered, context):
     """Apply the rendered CRDs of the example kinds and run every example server-side, dry-run."""
     if not context or not context.startswith("kind-"):
@@ -269,8 +337,11 @@ def admit(examples, rendered, context):
             if done.returncode:
                 return 2
     status = 0
+    ex_must_not_have = {(k, ex["name"]): ex["must_not_have"] for k, g in examples.items()
+                        for ex in g["examples"] if ex.get("must_not_have")}
     for kind, label, expect, message, cr, control in example_crs(examples, rendered):
-        done = subprocess.run(kubectl + ["create", "--dry-run=server", "-f", "-", "-o", "name"],
+        absent = ex_must_not_have.get((kind, label))
+        done = subprocess.run(kubectl + ["create", "--dry-run=server", "-f", "-", "-o", "json" if absent else "name"],
                               input=yaml.safe_dump(cr), capture_output=True, text=True)
         said = (done.stdout + done.stderr).strip()
         admitted = done.returncode == 0
@@ -281,6 +352,16 @@ def admit(examples, rendered, context):
         if admitted != (expect == "admitted"):
             print("FAIL: expected %s" % expect)
             status = status or 1
+        elif admitted and absent:
+            verdict, parent = path_absent(json.loads(done.stdout), absent)
+            if verdict == "instrument":
+                print("INSTRUMENT: parent %s not in the admitted object" % parent)
+                return 2
+            if verdict == "present":
+                print("FAIL: the admitted object has %s (defaulting added a field the CR never set)" % absent)
+                status = status or 1
+            else:
+                print("    ok: %s is absent from the admitted object (parent %s present)" % (absent, parent))
         elif not admitted and message not in said:
             print("FAIL: refused, but the error does not contain %r" % message)
             status = status or 1
@@ -321,6 +402,29 @@ def self_test():
     print("self-test %-40s %s" % ("negative: rule on a required field", "ok" if ok else "WRONG"))
     if not ok:
         failures.append("vacuous")
+    # a field with a CRD default is always present once the apiserver has defaulted it
+    for label, extra in (("negative: rule on a defaulted field", {"properties": {"a": {"type": "string", "default": "x"}}}),
+                         ("negative: object default names the field", {"default": {"a": "x"}})):
+        body = {KEY: [{"rule": "has(self.a)", "message": "a is needed"}]}
+        spec = crd(body)
+        node = spec["spec"]["versions"][0]["schema"]["openAPIV3Schema"]["properties"]["spec"]
+        node.update(extra)
+        rows, problems = check({"x.yaml": asset}, {"crds": [spec], "assets": {"ns/rd": ["x.yaml"]}})
+        ok = any("default" in p for p in problems)
+        print("self-test %-40s %s" % (label, "ok" if ok else "WRONG"))
+        if not ok:
+            failures.append(label)
+    # must_not_have: a misspelt path or a missing parent is an instrument failure, not a pass
+    doc = {"spec": {"rsc": {"strict": True, "nul": None}}}
+    for label, path, want in (("parent missing", "spec.rs.contexts", "instrument"),
+                              ("parent misspelt", "spec.rsc2.contexts", "instrument"),
+                              ("key present", "spec.rsc.strict", "present"),
+                              ("key present as null", "spec.rsc.nul", "present"),
+                              ("key absent, parent present", "spec.rsc.contexts", "absent")):
+        got = path_absent(doc, path)[0]
+        print("self-test %-40s %s" % ("must_not_have: " + label, "ok" if got == want else "WRONG"))
+        if got != want:
+            failures.append(label)
     # --admit applies CRDs for real: without a kind- context it must stop before any kubectl call
     calls = []
     real_run = subprocess.run
@@ -375,6 +479,7 @@ def main(argv):
         with open(path) as f:
             assets[os.path.basename(path)] = yaml.safe_load(f)
     rows, problems = check(assets, rendered)
+    problems += report_defaults(rendered)
     return report(rows, problems)
 
 
