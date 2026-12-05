@@ -52,8 +52,10 @@ paths:
                 # Set `prevent_self_review: true` ONLY together with a non-empty `reviewers` list.
                 # GitHub carries prevent_self_review inside the required_reviewers rule, so with an
                 # empty or absent reviewers list it stores nothing, the transform returns false, and a
-                # CR that set it true re-applies on every reconcile and never converges. Admission
-                # cannot reject that combination until oasgen-provider#396 (CEL passthrough).
+                # CR that set it true re-applies on every reconcile and never converges. That
+                # combination is refused by the CEL rule on this object (x-kubernetes-validations
+                # on the body root), enforced at admission from oasgen-provider 1.8.4 (measured
+                # 2026-12-05). Older oasgen drops the rule silently, and the CR then never converges.
                 reviewers:
                   type: array
                   items:
@@ -80,6 +82,9 @@ paths:
                   required:
                     - protected_branches
                     - custom_branch_policies
+              x-kubernetes-validations:
+                - rule: "!(has(self.prevent_self_review) && self.prevent_self_review) || (has(self.reviewers) && size(self.reviewers) > 0)"
+                  message: "prevent_self_review: true needs a non-empty reviewers list (GitHub stores nothing otherwise and the CR never converges)"
       responses:
         '200':
           description: Response

@@ -81,10 +81,10 @@ spec:
         # ONE non-convergent case, by GitHub's design (not a transform defect): prevent_self_review is
         # carried INSIDE the required_reviewers rule, so prevent_self_review:true with an empty/absent
         # reviewers list creates NO rule -- GitHub stores nothing, the transform returns false, and such
-        # a CR re-PUTs forever (idempotent, never converges). It cannot be rejected at admission until
-        # oasgen passes cross-field validation through (oasgen-provider#396, the same blocker as the
-        # BranchProtection checks form). The asset tells authors to set prevent_self_review only with a
-        # non-empty reviewers list.
+        # a CR re-PUTs forever (idempotent, never converges). A CEL rule in the asset refuses it at
+        # admission, enforced from oasgen-provider 1.8.4 (measured 2026-12-05) and dropped silently on
+        # older oasgen. The asset tells authors to set prevent_self_review only with a non-empty
+        # reviewers list.
         responseTransform:
           inline: |
             {

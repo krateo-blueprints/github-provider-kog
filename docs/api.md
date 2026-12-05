@@ -453,6 +453,9 @@ above). The whole-value hazard and the sub-controls still left unmodelled are in
   **not** a rename: the next observe looks up the new name, 404s, and creates a *second*
   label, leaving the old one behind on GitHub, untracked. To rename, delete the CR (which
   deletes the label, and with it its issue associations) and create a new one.
+- **`PullRequest` needs `title` or `issue`.** GitHub requires only `head` and `base`, with `title` required
+  unless `issue` is given; a CEL rule on the spec refuses a PullRequest with neither, enforced at admission from
+  oasgen-provider 1.8.4 (measured 2026-12-05); dropped silently on older oasgen, where GitHub's 422 is the only check.
 - **`PullRequest` has no delete verb, and cannot be closed from its spec either.** GitHub's
   REST API has no endpoint that deletes a pull request. Unlike `Issue`, it also cannot close
   one: `state` lives in the PATCH body only, and the CRD spec is built from the CREATE body

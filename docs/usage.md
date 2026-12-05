@@ -523,8 +523,8 @@ spec:
   `reviewers: []` / `wait_timer: 0` to actively clear. **Set `prevent_self_review: true` only
   together with a non-empty `reviewers` list** — GitHub carries it inside the required-reviewers
   rule, so with no reviewers it stores nothing and a CR that set it true re-applies forever
-  (never converges); admission cannot reject that until
-  [oasgen-provider#396](https://github.com/krateo-platformops/oasgen-provider/issues/396). The
+  (never converges); a CEL rule refuses that combination at admission, enforced from oasgen-provider
+  1.8.4 (measured 2026-12-05) and dropped silently on older oasgen. The
   `User` reviewer path is verified live; the `Team` path is modelled identically but was not
   live-tested (the test org had no teams).
 

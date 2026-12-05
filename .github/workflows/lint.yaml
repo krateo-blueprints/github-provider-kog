@@ -96,6 +96,26 @@ jobs:
           python-version: "3.12"
       - run: pip install pyyaml
       - run: python3 hack/assert-oas-adherence.py .
+      # Admission-time CEL rules (x-kubernetes-validations in an asset). oasgen drops, without failing, a
+      # rule the apiserver would refuse to compile (oasgen-provider#1121), and every oasgen older than
+      # 1.8.4 drops all of them, so the check reads the RENDERED CRD, not the warnings. Then a vacuity
+      # check and a server-side dry run prove each rule refuses what it should and admits the rest.
+      # oasgen-provider 1.8.4 = sha256:6d0c0309a5659908bd8a2ca1cc73eecb327a39d4f0fd82303c5eb1db0cf73231
+      - name: Start oasgen-render 1.8.4
+        run: |
+          docker run -d --rm --name oasgen-render -p 127.0.0.1:8081:8081 --entrypoint /bin/oasgen-render \
+            ghcr.io/krateo-platformops/oasgen-provider@sha256:6d0c0309a5659908bd8a2ca1cc73eecb327a39d4f0fd82303c5eb1db0cf73231
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8081/healthz && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8081/healthz
+      - run: python3 hack/render_crds.py . "$RUNNER_TEMP/rendered.json"
+      - run: python3 hack/assert-cel-rules.py --self-test
+      - run: python3 hack/assert-cel-rules.py . "$RUNNER_TEMP/rendered.json"
+      - run: python3 hack/assert-cel-rules.py --validate-examples . "$RUNNER_TEMP/rendered.json"
+      # helm/kind-action v1.15.2; the generated CRDs target Kubernetes >= 1.36
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376
+        with:
+          node_image: kindest/node:v1.36.4
+      - run: python3 hack/assert-cel-rules.py --admit . "$RUNNER_TEMP/rendered.json"
 
   # githubBaseUrl (GitHub Enterprise) must reach every RestDefinition as spec.serverURL, and only
   # when set: a kind that missed it would send the Enterprise token to api.github.com.

@@ -1,0 +1,75 @@
+# One group per kind whose asset carries an x-kubernetes-validations rule (see hack/assert-cel-rules.py).
+#
+# `control` is a CR that must be admitted: if it is refused the instrument is broken (exit 2), not
+# the rule. `examples` are spec bodies with the verdict the rule must give. A refused example names a
+# substring of the rule's `message` that the apiserver error must contain, so a refusal for any other
+# reason (a missing required field, a wrong type) does not pass. Every REQUIRED field of the rendered
+# CRD, at every nesting level, is filled in each spec; `--validate-examples` checks that offline.
+# The PullRequest control carries a title because every admitted PullRequest needs title or issue.
+PullRequest:
+  control:
+    owner: example-org
+    repo: example-repo
+    head: example-branch
+    base: main
+    title: control
+    configurationRef:
+      name: example
+  examples:
+    - name: neither title nor issue is refused
+      expect: refused
+      message: "title is required unless issue is given"
+      spec: &pr_base
+        owner: example-org
+        repo: example-repo
+        head: example-branch
+        base: main
+        configurationRef:
+          name: example
+    - name: title only is admitted
+      expect: admitted
+      spec:
+        <<: *pr_base
+        title: a title
+    - name: issue only is admitted
+      expect: admitted
+      spec:
+        <<: *pr_base
+        issue: 7
+Environment:
+  control:
+    owner: example-org
+    repo: example-repo
+    environment_name: example-env
+    wait_timer: 5
+    configurationRef:
+      name: example
+  examples:
+    - name: prevent_self_review true with no reviewers is refused
+      expect: refused
+      message: "prevent_self_review: true needs a non-empty reviewers list"
+      spec: &env_base
+        owner: example-org
+        repo: example-repo
+        environment_name: example-env
+        configurationRef:
+          name: example
+        prevent_self_review: true
+    - name: prevent_self_review true with an empty reviewers list is refused
+      expect: refused
+      message: "prevent_self_review: true needs a non-empty reviewers list"
+      spec:
+        <<: *env_base
+        reviewers: []
+    - name: prevent_self_review true with one reviewer is admitted
+      expect: admitted
+      spec:
+        <<: *env_base
+        reviewers:
+          - type: User
+            id: 1
+    - name: prevent_self_review false with no reviewers is admitted
+      expect: admitted
+      spec:
+        <<: *env_base
+        prevent_self_review: false
