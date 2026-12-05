@@ -762,11 +762,20 @@ spec:
 - **Some fields are create-only and quietly stay that way**: an `Issue`'s
   `labels`/`assignees`/`milestone` (GitHub returns them as objects rather than the
   strings and numbers it accepts, so comparing them could only produce an update that
-  changes nothing) and `assignee`/`type`/`parent_issue_id`, a `Milestone`'s `due_on` (GitHub keeps the day and re-times it to
+  changes nothing), `issue_field_values` (create-time only: GitHub returns `issue_field_id`, `issue_field_name`, `data_type` and `value` where the request takes `field_id` and `value`) and `assignee`/`type`/`parent_issue_id`, a `Milestone`'s `due_on` (GitHub keeps the day and re-times it to
   midnight in the token account's timezone, so what `GET` returns is not what was
   written — read `status.due_on` to see what it stored), and a `Release`'s
   `generate_release_notes`, `discussion_category_name` and `make_latest` (set once, at create). A `Release`'s `name`, `body`, `draft` and `prerelease` *are*
   compared and pushed.
+  `issue_field_values` takes, for each `value`, a string, a number or a list of strings, as GitHub
+  accepts. The CRD (oasgen 1.8.2) also admits an object or a boolean, which GitHub refuses with 422:
+  such an Issue stays `Ready=False` with reason `Creating` and the 422 in its message, and the
+  controller retries the create in bursts of 6 every resync (about 120 requests an hour per Issue)
+  until the CR is deleted; each attempt counts against the GitHub rate limit. To correct the value, delete
+  the Issue CR and create it again with a valid value (Issue has no delete verb, so deleting the CR removes
+  nothing on GitHub).
+  Editing `issue_field_values` after creation is reported as `Ready=False`/`SpecChangeOutsideCompareScope`
+  and is not sent; reverting the edit clears it.
 - **`Label`'s `name` is its identity, and `color` is lower-case hex without the `#`.**
   `"D73A4A"` reads as permanent drift because GitHub echoes it lower-cased, and editing
   `name` is not a rename — GitHub renames through a second `new_name` body field the CR

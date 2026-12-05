@@ -45,6 +45,11 @@ spec:
     # 5000 req/hr budget. `identifiersAndStatus` would avoid that too, but it would also stop
     # comparing title and body — and those ARE fixable, so it would silently drop the one thing
     # this kind can do after create: re-titling and re-wording an issue from the CR.
+    #
+    # `issue_field_values` joins `labels` and `assignees` as CREATE-TIME ONLY (Diego, 2026-12-02): it is in
+    # the POST body and not in the PATCH body, so the compared set stays {title, body}. GitHub takes
+    # [{field_id, value}] and returns [{issue_field_id, issue_field_name, data_type, value, ...}], so
+    # comparing it could never converge. Editing it on an existing CR has no effect.
     compareScope: updatable
     configurationFields: []
     #
