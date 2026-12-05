@@ -1,0 +1,43 @@
+# RETRACTED VERSIONS OF THIS REPOSITORY'S CHARTS. AN EMPTY LIST IS A STATEMENT.
+#
+# `retracted: []` means this repository has retracted NO published version. That is a declaration,
+# not a placeholder. An ABSENT file would mean "no information", and a consumer cannot tell that
+# apart from "nothing retracted".
+#
+# WHO READS IT. A pinning consumer fetches this file from the root of the default branch and refuses
+# a pin on any version listed here. The path is fixed: do not move or rename it.
+#
+# WHY IT IS NEEDED. A published chart version cannot be withdrawn: it stays pullable in the registry
+# and looks like any other release, so the declaration has to live somewhere other than the registry.
+#
+# WHAT THIS REPOSITORY PUBLISHES, so the scope of an entry is explicit: TWO charts, pushed to
+# oci://ghcr.io/krateo-blueprints/charts with index_channel: operators.
+#
+#     github-provider-kog          built from chart/
+#     github-provider-kog-config   built from config-chart/
+#
+# An entry here can only concern those two charts. `charts:` names the CHART, not a component.
+#
+# ENTRY SCHEMA, for whoever adds the first real entry:
+#
+#   - version: X              # EITHER one version ...
+#     versions: [X, Y, Z]     # ... OR an explicit list. NEVER both, and NEITHER may be empty.
+#     charts: [github-provider-kog]
+#     use: W                  # the version to pin INSTEAD; it MUST ALREADY BE PUBLISHED
+#     reason: >-
+#
+# (The sketch shows `version` and `versions` together only to name them; an entry with both is
+# malformed.) Versions are bare chart versions (0.19.0), not git tags. A range is written as the
+# explicit list of its versions, never as bounds. The reason separates what was MEASURED (which
+# behaviour, on which version, how) from what is only INFERRED.
+#
+# RETRACT WHAT IS ACTIVELY HARMFUL, NOT WHAT IS SUPERSEDED. A version that a newer one replaced is not
+# retracted, and a version a consumer legitimately holds stays available.
+#
+# A HARM THAT DEPENDS ON THE PAIRED oasgen-provider VERSION IS NOT A RETRACTION. Example, considered
+# and deliberately not listed: chart versions before 0.16.2 let oasgen-provider 1.0.1 and later
+# clear a RepoWebhook/OrgWebhook HMAC secret on any spec edit (measured 2026-11-28; fixed in 0.16.2),
+# but they are correct on oasgen-provider 1.0.0 and earlier. That is a constraint on the PAIR, and
+# retracting the chart version would refuse valid pins; the pairing rule is enforced by the consumer
+# ("an oasgen-provider pin above 1.0.0 requires github-provider-kog >= 0.16.2").
+retracted: []
