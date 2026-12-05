@@ -372,22 +372,26 @@ and it is handled entirely in the RestDefinition, by two jq transforms:
 - **Response** (`get`): a whole-document `responseTransform` rewrites GitHub's answer back
   into the CR domain once, at the reconcile chokepoint, before status population and drift
   comparison — `{"enabled": bool}` wrappers flattened to bare booleans (nine controls),
-  the status-check wrapper reduced to `{strict, contexts}`, `restrictions`
+  the status-check wrapper reduced to `{strict, contexts, checks}`, `restrictions`
   users/teams/apps reduced to `login`/`slug` strings, the review object's
   `dismissal_restrictions` and `bypass_pull_request_allowances` reduced the same way, and
   an unset control (key absent) normalised to `null`, which is what the spec omitting it
   means. `bypass_pull_request_allowances` is the exception: absent is normalised to three
   empty lists, because GitHub drops the object when it is set to empty lists.
 
-Status checks are managed through `contexts` (plain check names). GitHub's newer `checks`
-(`[{context, app_id}]`) form, which pins the reporting GitHub App, is **not modelled yet**:
-GitHub keeps `checks` and `contexts` derived from each other, so a CR that set both would
-drift-loop (GitHub derives `contexts` from the `checks` it accepts, and the derived value never
-matches a different `contexts` the CR also declared), and that misconfiguration cannot be
-rejected at admission — oasgen carries neither `oneOf`/`not` nor `x-kubernetes-validations` from
-the asset into the generated CRD. It is held until oasgen supports admission-time cross-field
-validation (CEL passthrough requested in
-[oasgen-provider#396](https://github.com/krateo-platformops/oasgen-provider/issues/396)); see
+Status checks take one of two spellings, and **exactly one** must be set: `contexts` (plain
+check names) or `checks` (`[{context, app_id}]`, where `app_id` pins the GitHub App that must
+provide the check; omit it to let GitHub choose, `-1` allows any app). GitHub refuses a PUT
+that sets both, or neither, with 422 (measured 2026-12-05), so the asset states
+`has(self.contexts) != has(self.checks)` as an `x-kubernetes-validations` rule on
+`required_status_checks`, and `contexts` is no longer `required` (GitHub accepts `checks`
+with `contexts` omitted). The rule is **enforced at admission from oasgen-provider 1.8.4**;
+older oasgen drops it silently, and GitHub's own 422 then surfaces on the CR instead. GET returns
+both forms, derived from each other, with `app_id` null for an unpinned check. The get
+`responseTransform` returns both, sorted (`contexts` as strings, `checks` by `context`), and the
+comparison walks only the keys the CR sets, so the form a CR does not use, and an omitted
+`app_id`, are never compared. Write the list you use sorted. `-1` as `app_id` and a
+live reconcile of `checks` against a real repository are not yet measured. See
 [configuration → Updates send whole values](./configuration.md#updates-send-whole-values--what-a-cr-owns).
 
 The review object can carry `dismissal_restrictions` and `bypass_pull_request_allowances`
@@ -441,8 +445,7 @@ Because that PUT replaces the whole protection document, the CR **owns** it: a s
 the CR cannot express is wiped when any modelled field drifts. That is why
 `required_pull_request_reviews.dismissal_restrictions` / `.bypass_pull_request_allowances`
 are now **modelled** — a CR that carries them keeps them across reconciles instead of losing
-them. The `required_status_checks` `checks` (`app_id`) form is still unmodelled (held, as
-above). The whole-value hazard and the sub-controls still left unmodelled are in
+them. The `required_status_checks` `checks` (`app_id`) form is modelled too (above). The whole-value hazard and the sub-controls still left unmodelled are in
 [configuration → Updates send whole values](./configuration.md#updates-send-whole-values--what-a-cr-owns).
 
 ### Shorter caveats, by kind

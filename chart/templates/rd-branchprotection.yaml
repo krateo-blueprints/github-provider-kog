@@ -35,13 +35,10 @@ spec:
     # Ownership note: the PUT replaces the WHOLE protection document, so a sub-control the CR cannot
     # express is wiped when any modelled field drifts. required_pull_request_reviews.dismissal_restrictions
     # and .bypass_pull_request_allowances are now MODELLED (see the asset and the responseTransform
-    # below), so a CR that carries them keeps them. The required_status_checks `checks` (context +
-    # app_id) form is deliberately still NOT modelled: a CR could set both `checks` and `contexts`, and
-    # GitHub derives one from the other so the pair would drift-loop — and that cannot be rejected at
-    # admission because oasgen carries no oneOf/not/x-kubernetes-validations into the generated CRD. It
-    # is held until oasgen supports admission-time cross-field validation (krateo-platformops/
-    # oasgen-provider#396). See docs/configuration.md
-    # "Updates send whole values — what a CR owns".
+    # below), so a CR that carries them keeps them. required_status_checks is modelled in BOTH of
+    # GitHub's spellings, `contexts` and `checks` (context + app_id); exactly one must be set, which
+    # GitHub enforces with a 422 and the asset's CEL rule enforces at admission (oasgen >= 1.8.4).
+    # See docs/configuration.md "Updates send whole values - what a CR owns".
     compareScope: updatable
     configurationFields: []
     verbsDescription:
@@ -82,7 +79,7 @@ spec:
         # once, at the reconcile chokepoint, before status population and drift comparison:
         #
         #   {"enabled": bool} objects        -> bare booleans      (nine controls)
-        #   status-check wrapper + urls      -> {strict, contexts}
+        #   status-check wrapper + urls      -> {strict, contexts, checks}
         #   restrictions users/teams/apps    -> login / slug strings
         #   review dismissal_restrictions /  -> login / slug strings (same shape, nested under
         #     bypass_pull_request_allowances     required_pull_request_reviews)
@@ -102,7 +99,12 @@ spec:
               required_status_checks: (
                 if .required_status_checks == null then null else {
                   strict: (.required_status_checks.strict // false),
-                  contexts: ((.required_status_checks.contexts // []) | sort)
+                  contexts: ((.required_status_checks.contexts // []) | sort),
+                  # Both forms always come back. The comparison walks only the keys the CR sets, so a
+                  # contexts-only CR never looks at this and a checks-only CR never looks at contexts.
+                  # An entry whose app_id the CR omits is compared on context alone (the walk is over
+                  # the CR's keys); a pinned one is compared with this app_id (null when unpinned).
+                  checks: ((.required_status_checks.checks // []) | map({context: .context, app_id: .app_id}) | sort_by(.context))
                 } end
               ),
               enforce_admins: (.enforce_admins.enabled // false),

@@ -488,8 +488,12 @@ spec:
   `enforce_admins`, `required_pull_request_reviews` and `restrictions`, so a control left
   out is switched off rather than left alone. The branch
   must already have a commit — a protection `PUT` against an empty branch is a `404` —
-  and `restrictions` is org-only. Write `contexts` and `restrictions` sorted; the
-  observed lists come back that way.
+  and `restrictions` is org-only. Write `contexts` (or `checks`, sorted by `context`) and
+  `restrictions` sorted; the observed lists come back that way. Set **exactly one** of
+  `required_status_checks.contexts` and `.checks` (`checks` entries are `{context, app_id}`;
+  `app_id` pins the GitHub App): both, or neither, is GitHub's 422. oasgen-provider 1.8.4 and
+  later refuse it at admission; older oasgen drops the rule silently and the 422 surfaces on the
+  CR instead.
 - **Webhook secrets sit in the CR in clear text, and the CR owns them.** `config.secret`
   is the HMAC key GitHub signs deliveries with and there is no Secret-backed field for it,
   so treat `RepoWebhook` / `OrgWebhook` CRs as sensitive — or leave it out and verify
