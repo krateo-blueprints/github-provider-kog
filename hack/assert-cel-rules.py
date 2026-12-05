@@ -24,11 +24,16 @@ The rendered JSON comes from hack/render_crds.py.
 
 Usage: assert-cel-rules.py <repo root> <rendered.json>
        assert-cel-rules.py --validate-examples <repo root> <rendered.json>
-       assert-cel-rules.py --admit <repo root> <rendered.json>     (needs kubectl and a cluster)
+       assert-cel-rules.py --admit --context kind-<name> <repo root> <rendered.json>
+                                                                   (needs kubectl and a kind cluster)
        assert-cel-rules.py --self-test
 
 Exit status: 0 ok, 1 a rule is missing/vacuous or an example is wrongly admitted/refused,
-2 the instrument failed (a control CR was refused, kubectl broke, an example is not structurally valid).
+2 the instrument failed (a control CR was refused, kubectl broke, an example is not structurally valid,
+or --admit was not given a --context starting with `kind-`).
+
+--admit APPLIES the rendered CRDs (a real write). It therefore refuses, before any kubectl call, unless
+--context names a kind cluster, passes that context on every kubectl call, and never uses the current one.
 """
 import glob
 import json
@@ -244,23 +249,28 @@ def validate_examples(examples, rendered):
     return 2 if bad else 0
 
 
-def admit(examples, rendered):
+def admit(examples, rendered, context):
     """Apply the rendered CRDs of the example kinds and run every example server-side, dry-run."""
+    if not context or not context.startswith("kind-"):
+        print("exit 2: --admit applies CRDs for real and needs --context kind-<name>, got %r; "
+              "nothing was run" % (context,))
+        return 2
+    kubectl = ["kubectl", "--context", context]
     crds = crds_by_kind(rendered)
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "crds.yaml")
         with open(path, "w") as f:
             yaml.safe_dump_all([crds[k] for k in examples], f)
-        for cmd in (["kubectl", "apply", "-f", path],
-                    ["kubectl", "wait", "--for=condition=Established", "--timeout=60s", "crd"]
+        for cmd in (kubectl + ["apply", "-f", path],
+                    kubectl + ["wait", "--for=condition=Established", "--timeout=60s", "crd"]
                     + ["%s.%s" % (crds[k]["spec"]["names"]["plural"], crds[k]["spec"]["group"]) for k in examples]):
             done = subprocess.run(cmd, capture_output=True, text=True)
-            print("$ " + " ".join(cmd[:3]) + "\n" + (done.stdout + done.stderr).strip())
+            print("$ " + " ".join(cmd[:5]) + "\n" + (done.stdout + done.stderr).strip())
             if done.returncode:
                 return 2
     status = 0
     for kind, label, expect, message, cr, control in example_crs(examples, rendered):
-        done = subprocess.run(["kubectl", "create", "--dry-run=server", "-f", "-", "-o", "name"],
+        done = subprocess.run(kubectl + ["create", "--dry-run=server", "-f", "-", "-o", "name"],
                               input=yaml.safe_dump(cr), capture_output=True, text=True)
         said = (done.stdout + done.stderr).strip()
         admitted = done.returncode == 0
@@ -311,6 +321,26 @@ def self_test():
     print("self-test %-40s %s" % ("negative: rule on a required field", "ok" if ok else "WRONG"))
     if not ok:
         failures.append("vacuous")
+    # --admit applies CRDs for real: without a kind- context it must stop before any kubectl call
+    calls = []
+    real_run = subprocess.run
+    subprocess.run = lambda *a, **k: calls.append(a) or real_run(["false"])
+    try:
+        quiet = os.devnull
+        for label, context in (("no --context", None), ("--context gke_x", "gke_x")):
+            calls.clear()
+            with open(quiet, "w") as sink:
+                saved, sys.stdout = sys.stdout, sink
+                try:
+                    code = admit({}, {}, context)
+                finally:
+                    sys.stdout = saved
+            ok = code == 2 and not calls
+            print("self-test %-40s %s" % ("admit refuses: " + label, "ok" if ok else "WRONG"))
+            if not ok:
+                failures.append(label)
+    finally:
+        subprocess.run = real_run
     # structural validation catches a CR the apiserver would refuse before CEL runs
     schema = {"type": "object", "required": ["a"], "properties": {"a": {"type": "string"}}}
     ok = not structural_errors({"a": "x"}, schema, "spec") and len(structural_errors({}, schema, "spec")) == 1
@@ -324,14 +354,22 @@ def main(argv):
     if argv[1:] == ["--self-test"]:
         return self_test()
     mode = None
+    context = None
+    if "--context" in argv:
+        i = argv.index("--context")
+        context, argv = (argv[i + 1] if i + 1 < len(argv) else None), argv[:i] + argv[i + 2:]
     if argv[1:2] and argv[1] in ("--validate-examples", "--admit"):
         mode, argv = argv[1], argv[:1] + argv[2:]
+    if mode == "--admit" and not (context or "").startswith("kind-"):
+        return admit({}, {}, context)  # refuses before anything is read or run
     root = argv[1] if len(argv) > 1 else "."
     rendered = json.load(open(argv[2] if len(argv) > 2 else "rendered.json"))
     if mode:
         with open(os.path.join(root, "hack", "cel-rule-examples.yaml")) as f:
             examples = yaml.safe_load(f)
-        return (validate_examples if mode == "--validate-examples" else admit)(examples, rendered)
+        if mode == "--admit":
+            return admit(examples, rendered, context)
+        return validate_examples(examples, rendered)
     assets = {}
     for path in sorted(glob.glob(os.path.join(root, "chart", "assets", "*.yaml"))):
         with open(path) as f:
