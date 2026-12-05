@@ -11,6 +11,15 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-05 — Collaborator: fieldMapping retention rule scope recorded (comment only)
+
+- The comment above the `status.role_name` identity entry in `rd-collaborator.yaml` now records the exact scope of oasgen's retention
+  rule (`equalPath(src, dst) || dstKeys[pathKey(src)]`): the `spec.`/`status.` prefix is stripped before comparing, protection is by
+  exact path (a parent-key entry does not protect a nested key), and protection is per action (an entry under another verb protects
+  nothing). Upstream: oasgen-provider#1141. No behaviour change.
+- **Audit**: the chart has exactly 2 response-direction fieldMapping entries, both in Collaborator under findby, both on the root key
+  `role_name`, so neither limit applies today.
+
 ## 2026-12-05 — release-notes: shared workflow 2.3.2 -> 3.8.1, `announce` dispatch input
 
 - Pinned `krateo-platformops/.github` release-notes at b963a32 (3.8.1; the annotated tag dereferences to that commit). Inputs are
