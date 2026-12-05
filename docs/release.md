@@ -90,6 +90,12 @@ $ helm pull github-provider-kog --repo https://krateo-blueprints.github.io/chart
 - **`lint.yaml`** runs the shared docs-standard linter (`lint-docs`) on every PR, which
   enforces this bundle: the core files, per-file frontmatter, resolvable links, and the
   README's six sections.
+- **`retracted-versions.yaml`** at the repository root is validated by `lint.yaml`
+  (`.github/scripts/check_retracted_versions.py`, vendored from `krateo-gcp-blueprint`, with its
+  self-test). The Krateo installer's retraction gate fails closed on a malformed file, so a bad
+  entry (both `version` and `versions`, an empty list, a chart this repository does not publish)
+  must fail here before it can block every pin of these charts. Chart names are read from each
+  `Chart.yaml`, not from directory names.
 
 `release-oci.yaml` only fires on a bare-semver tag, never on a PR, so `Chart.yaml`'s
 `CHART_VERSION` placeholder stays intact until a real release.
