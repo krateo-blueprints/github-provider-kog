@@ -74,7 +74,8 @@ Environment:
         <<: *env_base
         prevent_self_review: false
 # GitHub refuses a PUT that sets both required_status_checks.contexts and .checks, or neither, with
-# 422 (measured 2026-12-05); exactly one must be set. `strict` and a check's `context` are required.
+# 422 (measured 2026-12-05); exactly one must be set. `must_not_have` (checked by --admit on the dry-run
+# response) proves the apiserver did not default `contexts` into a checks-only CR. `strict` and a check's `context` are required.
 BranchProtection:
   control:
     owner: example-org
@@ -115,6 +116,7 @@ BranchProtection:
             - ci/build
     - name: checks with app_id is admitted
       expect: admitted
+      must_not_have: spec.required_status_checks.contexts
       spec:
         <<: *bp_base
         required_status_checks:
@@ -124,6 +126,7 @@ BranchProtection:
               app_id: 15368
     - name: checks without app_id is admitted
       expect: admitted
+      must_not_have: spec.required_status_checks.contexts
       spec:
         <<: *bp_base
         required_status_checks:
