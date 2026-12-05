@@ -177,6 +177,45 @@ def check(assets, rendered):
     return rows, problems
 
 
+# Positive control for the default scan: this chart's BranchProtection asset defaults enforce_admins to
+# false on purpose (frozen, see hack/oas-adherence-exceptions.yaml). The scan must report it, or the
+# scan itself is broken; no rule tests enforce_admins with has(), so it is never a problem in itself.
+DEFAULT_CONTROL = ("BranchProtection", "spec.enforce_admins")
+
+
+def defaults_in(crd):
+    """[(path, value)] for every `default` in a CRD's schema."""
+    found = []
+
+    def walk(node, path):
+        if isinstance(node, dict):
+            if "default" in node:
+                found.append((path.lstrip("."), node["default"]))
+            for k, v in (node.get("properties") or {}).items():
+                walk(v, path + "." + k)
+            if isinstance(node.get("items"), dict):
+                walk(node["items"], path + "[]")
+
+    for version in crd["spec"].get("versions", []):
+        walk((version.get("schema") or {}).get("openAPIV3Schema") or {}, "")
+    return found
+
+
+def report_defaults(rendered):
+    """Print the CRD defaults of the kinds that carry a rule's kind; return problems for a blind scan."""
+    seen = {}
+    for kind, crd in crds_by_kind(rendered).items():
+        for path, value in defaults_in(crd):
+            seen.setdefault(kind, []).append((path, value))
+    for kind in ("BranchProtection", "Environment", "PullRequest"):
+        print("defaults in the rendered %s CRD: %s" % (kind, seen.get(kind) or "none"))
+    kind, path = DEFAULT_CONTROL
+    if not any(p == path for p, _ in seen.get(kind, [])):
+        return ["default scan control failed: no default reported at %s %s, so the scan is broken" % (kind, path)]
+    print("default scan control ok: %s %s is defaulted and was reported" % (kind, path))
+    return []
+
+
 def report(rows, problems):
     print("%-22s %-70s %s" % ("asset", "location", "found at"))
     for name, location, rule, where in rows:
@@ -414,6 +453,7 @@ def main(argv):
         with open(path) as f:
             assets[os.path.basename(path)] = yaml.safe_load(f)
     rows, problems = check(assets, rendered)
+    problems += report_defaults(rendered)
     return report(rows, problems)
 
 
