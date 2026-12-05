@@ -768,14 +768,17 @@ spec:
   `generate_release_notes`, `discussion_category_name` and `make_latest` (set once, at create). A `Release`'s `name`, `body`, `draft` and `prerelease` *are*
   compared and pushed.
   `issue_field_values` takes, for each `value`, a string, a number or a list of strings, as GitHub
-  accepts. The CRD (oasgen 1.8.2) also admits an object or a boolean, which GitHub refuses with 422:
+  accepts. The CRD (measured on oasgen-provider 0.98.0, 1.8.2 and 1.8.3) also admits an object or a boolean, which GitHub refuses with 422:
   such an Issue stays `Ready=False` with reason `Creating` and the 422 in its message, and the
   controller retries the create in bursts of 6 every resync (about 120 requests an hour per Issue)
   until the CR is deleted ([krateo-platformops/oasgen-provider#768](https://github.com/krateo-platformops/oasgen-provider/issues/768)); each attempt counts against the GitHub rate limit. To correct the value, delete
   the Issue CR and create it again with a valid value (Issue has no delete verb, so deleting the CR removes
   nothing on GitHub).
-  Editing `issue_field_values` after creation is reported as `Ready=False`/`SpecChangeOutsideCompareScope`
-  and is not sent; reverting the edit clears it.
+  Editing `issue_field_values` after creation is never sent to GitHub. How it shows depends on the
+  oasgen-provider version: from 1.8.1 it is reported as `Ready=False`/`SpecChangeOutsideCompareScope`
+  until the edit is reverted; before 1.8.1 (measured on 0.98.0) the Issue stays
+  `Ready=True`/`Available` and nothing reports that the edit had no effect. Measured 2026-12-05 on
+  oasgen-provider 0.98.0 and 1.8.3 (a fake GitHub saw no request carrying the field on either).
 - **`Label`'s `name` is its identity, and `color` is lower-case hex without the `#`.**
   `"D73A4A"` reads as permanent drift because GitHub echoes it lower-cased, and editing
   `name` is not a rename — GitHub renames through a second `new_name` body field the CR
