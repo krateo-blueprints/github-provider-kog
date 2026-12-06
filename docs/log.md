@@ -11,6 +11,18 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-06 — docs: oasgen-provider 1.8.7 terminal Ready reasons (waits fail at once)
+
+From oasgen-provider 1.8.7, `CorrelationTokenMissing`, `SpecChangeNoUpdateVerb`, `SpecChangeOutsideCompareScope` and
+`CreateRefusedPersistently` are terminal: a Helm `--wait` or `kubectl wait` on one fails at once instead of waiting out its
+timeout (on 1.8.6 and earlier it runs to the timeout). New canonical section
+[Terminal Ready reasons](usage.md#terminal-ready-reasons-oasgen-provider--187) in usage, linked from the places that
+describe these reasons. Measured on 1.8.7 (kind): an `Issue` `issue_field_values` edit reports
+`Ready=False`/`SpecChangeOutsideCompareScope`, no PATCH carries the field over 420 s, and the CR returns to `Ready=True`
+within 400 s of reverting the edit, so the condition behaves as on 1.8.6. `SpecChangeNoUpdateVerb`,
+`CorrelationTokenMissing` and `CreateRefusedPersistently` were not measured on 1.8.7; `PullRequest` `sort`/`direction`
+was measured on 1.8.2 only.
+
 ## 2026-12-06 — ci: guard the runtime part of the oasgen-provider floor (BranchProtection empty body)
 
 `hack/floor-admit.sh` proves only that the declared floor admits the RestDefinitions; the `>= 1.8.6` part is runtime

@@ -433,6 +433,8 @@ From oasgen-provider 1.8.1, editing a spec field of `DeployKey` or `RepoDeployme
 controller does not compare reports `Ready=False/SpecChangeNoUpdateVerb` and leaves
 `status.observedGeneration` at the previous generation, instead of being dropped silently as on 1.8.0;
 the other three kinds are not covered yet. See [usage](usage.md#on-oasgen-provider-181).
+From oasgen-provider 1.8.7 this reason is terminal for waits; see
+[usage](usage.md#terminal-ready-reasons-oasgen-provider--187).
 
 Every list in that transform is **sorted**, because the comparison is order-sensitive and
 GitHub does not return these in the order they were sent. Write the lists in the CR sorted
