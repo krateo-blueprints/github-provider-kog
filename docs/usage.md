@@ -870,8 +870,8 @@ earlier, a wait on these states runs until its timeout. The chart floor is `>= 1
 
 | Reason | What triggers it for this chart's kinds | How to clear it | Measured on 1.8.7 |
 |---|---|---|---|
-| `SpecChangeOutsideCompareScope` | Editing, after creation, a field the controller does not compare: `Issue` `issue_field_values`; `PullRequest` `sort`/`direction` | Revert the edit (the CR returns to `Ready=True`), or delete and recreate the CR | `Issue` `issue_field_values`: yes (kind, 2026-12-06). `PullRequest` `sort`/`direction`: no, reported as `SpecChangeOutsideCompareScope` (measured on 1.8.2); terminal for waits from 1.8.7 |
-| `SpecChangeNoUpdateVerb` | Editing a spec field of `DeployKey` or `RepoDeployment` that the controller does not compare | Revert the edit, or delete and recreate the CR | No |
+| `SpecChangeOutsideCompareScope` | Editing, after creation, a field the controller does not compare: `Issue` `issue_field_values`; `PullRequest` `sort`/`direction` | Revert the edit (the CR returns to `Ready=True`) | `Issue` `issue_field_values`: yes (kind, 2026-12-06). `PullRequest` `sort`/`direction`: no, reported as `SpecChangeOutsideCompareScope` (measured on 1.8.2); terminal for waits from 1.8.7 |
+| `SpecChangeNoUpdateVerb` | Editing a spec field of `DeployKey` or `RepoDeployment` that the controller does not compare | Revert the edit | No |
 | `CorrelationTokenMissing` | Not described here beyond the release's terminal semantics | Not measured | No |
 | `CreateRefusedPersistently` | Not described here beyond the release's terminal semantics | Not measured | No |
 
@@ -881,8 +881,13 @@ field over 420 s); after the edit is reverted, the CR returns to `Ready=True` wi
 on 1.8.6; only what a wait does differs. `SpecChangeNoUpdateVerb`, `CorrelationTokenMissing` and
 `CreateRefusedPersistently` were not measured on 1.8.7.
 
+Deleting and recreating the CR does not clear the state safely for these kinds:
+- `Issue` has create/get/update only (no delete, no findby): deleting the CR leaves the GitHub issue, and recreating it opens a duplicate issue.
+- `PullRequest` has create/findby/get/update (no delete): deleting the CR leaves the pull request open on GitHub, and a recreated CR re-adopts it through findby (open pull requests only), so recreating achieves nothing.
+- `DeployKey` and `RepoDeployment` have create/get/delete: deleting the CR deletes the key or deployment on GitHub, and recreating it creates a new one with a new id.
+
 In practice: an operator who edits a field outside the compared set should expect `--wait` to fail immediately on
-1.8.7, and should revert the edit (or recreate the CR) to clear it.
+1.8.7, and should revert the edit to clear it.
 
 ## Verify
 
