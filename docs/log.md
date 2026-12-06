@@ -11,12 +11,25 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
-## 2026-12-06 — docs: oasgen-provider 1.8.7 terminal Ready reasons (waits fail at once)
+## 2026-12-06 — docs: correction, kubectl wait does not fail early on terminal Ready reasons
+
+The entry below this one (PR #187) claimed that from oasgen-provider 1.8.7 a Helm `--wait` or `kubectl wait` on
+`CorrelationTokenMissing`, `SpecChangeNoUpdateVerb`, `SpecChangeOutsideCompareScope` or `CreateRefusedPersistently` fails
+at once. That was wrong for `kubectl wait`. Measured on kind (in-cluster fake vendor), oasgen-provider 1.8.7 and 1.8.6:
+`kubectl wait --for=condition=Ready --timeout=120s` on a CR held in `SpecChangeNoUpdateVerb` ran to its 120 s timeout
+(exit 1) on both versions, for `DeployKey` and `RepoDeployment`. Editing `DeployKey` `spec.title` or `RepoDeployment`
+`spec.description` gave `Ready=False`/`SpecChangeNoUpdateVerb` within 1 s, held for 300 s with nothing sent to GitHub,
+and returned to `Ready=True` on revert, identically on both versions. Not measured: Helm `--wait` on these states and
+`CorrelationTokenMissing`. `CreateRefusedPersistently` was not reached in a 20-minute test with every create answered
+422 (46 retries, reason stayed `Creating`); the condition that produces it is not known to this repo. The usage section
+is now [Held Ready reasons](usage.md#held-ready-reasons-terminal-in-oasgen-provider--187). Refs krateo-blueprints/github-provider-kog#188.
+
+## 2026-12-06 — docs: oasgen-provider 1.8.7 terminal Ready reasons (waits fail at once) (corrected above)
 
 From oasgen-provider 1.8.7, `CorrelationTokenMissing`, `SpecChangeNoUpdateVerb`, `SpecChangeOutsideCompareScope` and
 `CreateRefusedPersistently` are terminal: a Helm `--wait` or `kubectl wait` on one fails at once instead of waiting out its
 timeout (on 1.8.6 and earlier it runs to the timeout). New canonical section
-[Terminal Ready reasons](usage.md#terminal-ready-reasons-oasgen-provider--187) in usage, linked from the places that
+[Terminal Ready reasons](usage.md#held-ready-reasons-terminal-in-oasgen-provider--187) in usage, linked from the places that
 describe these reasons. Measured on 1.8.7 (kind): an `Issue` `issue_field_values` edit reports
 `Ready=False`/`SpecChangeOutsideCompareScope`, no PATCH carries the field over 420 s, and the CR returns to `Ready=True`
 within 400 s of reverting the edit, so the condition behaves as on 1.8.6. `SpecChangeNoUpdateVerb`,

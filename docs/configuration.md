@@ -312,8 +312,8 @@ its `rd-<kind>.yaml`:
   oasgen-provider 1.8.0; from 1.8.0 such a difference reports `Ready=True/UpdateNotDeclared`, drift
   reported and never corrected, and nothing is sent; an edit to a field outside the comparison, such as
   `title`, reports `Ready=False/SpecChangeNoUpdateVerb` from 1.8.1, see
-  [usage](usage.md#on-oasgen-provider-181); terminal for waits from 1.8.7, see
-  [usage](usage.md#terminal-ready-reasons-oasgen-provider--187)). The field being
+  [usage](usage.md#on-oasgen-provider-181); terminal in oasgen-provider from 1.8.7 (a `kubectl wait` still runs to its timeout), see
+  [usage](usage.md#held-ready-reasons-terminal-in-oasgen-provider--187)). The field being
   compared would be `key`, a multi-hundred-character SSH public key pasted into YAML,
   whose byte-identical echo (trailing newline from a block scalar, optional trailing
   comment) could not be verified read-only. `identifiersAndStatus` with a status list
