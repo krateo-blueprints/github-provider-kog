@@ -739,7 +739,7 @@ spec:
   - `spec.sort` (`created`, `updated`, `popularity`, `long-running`) and `spec.direction` (`asc`,
     `desc`) are optional. They are sent only on this list request and only reorder it. The walk reads
     every page, so they cannot exclude a pull request. There is no default: leave them out and GitHub
-    applies its own order. They take effect only while the pull request is being found (on create or adopt). Changing them on an existing PullRequest has no effect. From oasgen-provider 1.8.1 it is reported as Ready=False with reason SpecChangeOutsideCompareScope, and reverting the change clears it.
+    applies its own order. They take effect only while the pull request is being found (on create or adopt). Changing them on an existing PullRequest has no effect. From oasgen-provider 1.8.1 it is reported as Ready=False with reason SpecChangeOutsideCompareScope, and reverting the change clears it. From oasgen-provider 1.8.7 that state is terminal for waits ([Terminal Ready reasons](#terminal-ready-reasons-oasgen-provider--187)).
   - Up to chart 0.14.0 the list included them, so a new CR for a pair that had an older
     closed or merged pull request adopted that old one. It reported Ready with the old
     number, and the pull request it was written for was never opened. A create that never
@@ -792,6 +792,8 @@ spec:
   until the edit is reverted; before 1.8.1 (measured on 0.98.0) the Issue stays
   `Ready=True`/`Available` and nothing reports that the edit had no effect. Measured 2026-12-05 on
   oasgen-provider 0.98.0 and 1.8.3 (a fake GitHub saw no request carrying the field on either).
+  From 1.8.7 the `SpecChangeOutsideCompareScope` state is terminal for `--wait`/`kubectl wait`; see
+  [Terminal Ready reasons](#terminal-ready-reasons-oasgen-provider--187).
 - **`Label`'s `name` is its identity, and `color` is lower-case hex without the `#`.**
   `"D73A4A"` reads as permanent drift because GitHub echoes it lower-cased, and editing
   `name` is not a rename — GitHub renames through a second `new_name` body field the CR
@@ -856,6 +858,36 @@ spec:
   the feature is off and `204` with no body when it is on, so no response exists for a
   status schema to be derived from. `AutomatedSecurityFixes` is covered precisely because
   its `GET` does return a body (`enabled`, `paused`) ([overview](./overview.md)).
+
+## Terminal Ready reasons (oasgen-provider >= 1.8.7)
+
+From oasgen-provider 1.8.7 (released 2026-12-06), four `Ready=False` reasons are terminal:
+`CorrelationTokenMissing`, `SpecChangeNoUpdateVerb`, `SpecChangeOutsideCompareScope` and
+`CreateRefusedPersistently`. Terminal means a Helm `--wait` or `kubectl wait` on a resource in one of these states
+fails at once, instead of waiting out its timeout. Source: the krateo-platformops/oasgen-provider release 1.8.7
+([release notes](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.8.7)). On 1.8.6 and
+earlier, a wait on these states runs until its timeout. The chart floor is `>= 1.8.6`, so a cluster may run either.
+
+| Reason | What triggers it for this chart's kinds | How to clear it | Measured on 1.8.7 |
+|---|---|---|---|
+| `SpecChangeOutsideCompareScope` | Editing, after creation, a field the controller does not compare: `Issue` `issue_field_values`; `PullRequest` `sort`/`direction` | Revert the edit (the CR returns to `Ready=True`) | `Issue` `issue_field_values`: yes (kind, 2026-12-06). `PullRequest` `sort`/`direction`: no, reported as `SpecChangeOutsideCompareScope` (measured on 1.8.2); terminal for waits from 1.8.7 |
+| `SpecChangeNoUpdateVerb` | Editing a spec field of `DeployKey` or `RepoDeployment` that the controller does not compare | Revert the edit | No |
+| `CorrelationTokenMissing` | Not described here beyond the release's terminal semantics | Not measured | No |
+| `CreateRefusedPersistently` | Not described here beyond the release's terminal semantics | Not measured | No |
+
+Measured by this repo on oasgen-provider 1.8.7 (kind, 2026-12-06): editing `Issue` `issue_field_values` after
+creation reports `Ready=False`/`SpecChangeOutsideCompareScope`; nothing is sent to GitHub (no PATCH carrying the
+field over 420 s); after the edit is reverted, the CR returns to `Ready=True` within 400 s. The condition behaves as
+on 1.8.6; only what a wait does differs. `SpecChangeNoUpdateVerb`, `CorrelationTokenMissing` and
+`CreateRefusedPersistently` were not measured on 1.8.7.
+
+Deleting and recreating the CR does not clear the state safely for these kinds:
+- `Issue` has create/get/update only (no delete, no findby): deleting the CR leaves the GitHub issue, and recreating it opens a duplicate issue.
+- `PullRequest` has create/findby/get/update (no delete): deleting the CR leaves the pull request open on GitHub, and a recreated CR re-adopts it through findby (open pull requests only), so recreating achieves nothing.
+- `DeployKey` and `RepoDeployment` have create/get/delete: deleting the CR deletes the key or deployment on GitHub, and recreating it creates a new one with a new id.
+
+In practice: an operator who edits a field outside the compared set should expect `--wait` to fail immediately on
+1.8.7, and should revert the edit to clear it.
 
 ## Verify
 
