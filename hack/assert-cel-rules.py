@@ -40,6 +40,7 @@ or --admit was not given a --context starting with `kind-`).
 --admit APPLIES the rendered CRDs (a real write). It therefore refuses, before any kubectl call, unless
 --context names a kind cluster, passes that context on every kubectl call, and never uses the current one.
 """
+import copy
 import glob
 import json
 import os
@@ -177,10 +178,12 @@ def check(assets, rendered):
     return rows, problems
 
 
-# Positive control for the default scan: this chart's BranchProtection asset defaults enforce_admins to
-# false on purpose (frozen, see hack/oas-adherence-exceptions.yaml). The scan must report it, or the
-# scan itself is broken; no rule tests enforce_admins with has(), so it is never a problem in itself.
-DEFAULT_CONTROL = ("BranchProtection", "spec.enforce_admins")
+# Controls for the default scan. The chart no longer carries a default that could serve as a positive
+# control, so the scan is proven not blind on an in-memory copy of a rendered CRD with a synthetic
+# default injected (must-detect arm), and BranchProtection spec.enforce_admins is asserted to have NO
+# default (regression check: the default was dropped, see docs/log.md 2026-12-06).
+MUST_DETECT_PATH = "spec.__synthetic_default_control__"
+NO_DEFAULT = ("BranchProtection", "spec.enforce_admins")
 
 
 def defaults_in(crd):
@@ -209,11 +212,29 @@ def report_defaults(rendered):
             seen.setdefault(kind, []).append((path, value))
     for kind in ("BranchProtection", "Environment", "PullRequest"):
         print("defaults in the rendered %s CRD: %s" % (kind, seen.get(kind) or "none"))
-    kind, path = DEFAULT_CONTROL
-    if not any(p == path for p, _ in seen.get(kind, [])):
-        return ["default scan control failed: no default reported at %s %s, so the scan is broken" % (kind, path)]
-    print("default scan control ok: %s %s is defaulted and was reported" % (kind, path))
-    return []
+    problems = []
+    crds = crds_by_kind(rendered)
+    kind, path = NO_DEFAULT
+    if kind not in crds:
+        problems.append("default scan control failed: no rendered %s CRD, so the regression check cannot run" % kind)
+    else:
+        # must-detect arm: the same scan, on a deep copy with a synthetic default injected
+        probe = copy.deepcopy(crds[kind])
+        for version in probe["spec"].get("versions", []):
+            spec = ((version.get("schema") or {}).get("openAPIV3Schema") or {}).get("properties", {}).get("spec")
+            if isinstance(spec, dict):
+                spec.setdefault("properties", {})[MUST_DETECT_PATH.split(".", 1)[1]] = {"type": "boolean", "default": False}
+        if not any(p == MUST_DETECT_PATH for p, _ in defaults_in(probe)):
+            problems.append("default scan control failed: an injected default at %s %s was not reported, so the scan is broken"
+                            % (kind, MUST_DETECT_PATH))
+        else:
+            print("default scan must-detect control ok: injected default at %s %s was reported" % (kind, MUST_DETECT_PATH))
+        if any(p == path for p, _ in seen.get(kind, [])):
+            problems.append("%s %s carries a default again; it was dropped on purpose (oasgen-provider 1.8.6 runs the "
+                            "requestTransform on an empty body)" % (kind, path))
+        else:
+            print("default scan regression check ok: %s %s has no default" % (kind, path))
+    return problems
 
 
 def report(rows, problems):

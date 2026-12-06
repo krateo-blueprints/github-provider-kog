@@ -100,7 +100,7 @@ spec:
         # "github-provider-kog"). Under the default `exact`, spec.name "Kog-Probe" never matched an
         # existing "kog-probe", so observe reported absent and POST /user/repos was attempted (422).
         # `caseFold` compares the identifier (`name`) with strings.EqualFold, in the findby match AND in
-        # drift comparison. Needs oasgen-provider >= 1.5.0. After adoption get/update/delete use
+        # drift comparison. Needs oasgen-provider >= 1.5.0 (the chart floor is 1.8.6, which implies it). After adoption get/update/delete use
         # status.name (GitHub's canonical spelling) BECAUSE of the explicit requestFieldMapping entries
         # (inPath name <- status.name) on those verbs: spec fields are applied to path parameters first,
         # so without the mapping the CR's own casing would travel. `name` is also out of the PATCH body.

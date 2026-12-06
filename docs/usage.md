@@ -11,18 +11,18 @@ timestamp: 2026-09-09T00:00:00Z
 
 ## Prerequisite
 
-A Krateo cluster with `oasgen-provider` **≥ 1.5.0**, running (it provides
+A Krateo cluster with `oasgen-provider` **≥ 1.8.6**, running (it provides
 `restdefinitions.ogen.krateo.io` and generates the CRDs + a controller per kind).
 
-0.9.x carried the four kinds the chart started with, but the floor is now **1.5.0**.
-1.5.0 is where `RestDefinition` gains `identifierComparison`, which `Collaborator` and `UserRepository` set since chart 0.17.0 ([#152](https://github.com/krateo-blueprints/github-provider-kog/pull/152)); below it a strict client refuses those two RestDefinitions and a non-strict install drops the field ([known issue](./upgrading.md#known-issue-chart-0170-to-0210-declare-an-oasgen-provider-floor-that-is-too-low)). The floor was 0.76.0 before that: 0.76.0 is where a create whose outcome is unknown stops at `CreateOutcomeUnknown` instead of being sent again ([#746](https://github.com/krateo-platformops/oasgen-provider/issues/746)); below it, `Issue`, `RepoDeployment` and a draft `Release` can leave duplicates on GitHub ([below](#work-tracking--issues-releases-deployments)). 0.77.0 was excluded separately, and the floor now implies it: on it a `PullRequest`, `Collaborator` or `UserRepository` whose create outcome is unknown shows `Creating` forever instead of `CreateOutcomeUnknown`, so nothing prompts anyone to act ([#758](https://github.com/krateo-platformops/oasgen-provider/issues/758), fixed in 0.78.0; [below](#a-cr-stuck-after-an-unknown-create)). The chart declares this as `krateo.io/requires-oasgen-provider: ">= 1.5.0"` in `Chart.yaml`. The annotation exists since 0.15.0; chart 0.17.0 to 0.21.0 declare `>= 0.76.0, != 0.77.0`, which understates the need. The Krateo installer's floor gate reads it and refuses to pin this chart beside an oasgen-provider that violates it. A plain `helm install` checks nothing. oasgen-provider has also retracted 0.77.0 itself ([retracted-versions.yaml](https://github.com/krateo-platformops/oasgen-provider/blob/main/retracted-versions.yaml), [#784](https://github.com/krateo-platformops/oasgen-provider/pull/784)), so the installer refuses a 0.77.0 pin whichever chart sits beside it. An earlier floor, 0.61.0, is where oasgen-provider refuses to uninstall a generated CRD whose instances it cannot count when a RestDefinition is removed ([#576](https://github.com/krateo-platformops/oasgen-provider/issues/576)); below it, narrowing `kinds` or uninstalling the chart can cascade-delete live CRs ([below](#keeping-a-repository-when-its-cr-is-deleted)).
+0.9.x carried the four kinds the chart started with, but the floor is now **1.8.6**.
+1.8.6 is where a `BranchProtection` with no protection field set stops being refused by GitHub with a 422 (a runtime behaviour measured 2026-12-06: below 1.8.6 the create body lacks the explicit nulls GitHub requires, so the CR retries forever; a CR that sets at least one protection field is unaffected, see [upgrading](./upgrading.md#upgrading-to-the-release-after-0211-oasgen-provider--186-first)); it implies every older floor. 1.5.0 is where `RestDefinition` gains `identifierComparison`, which `Collaborator` and `UserRepository` set since chart 0.17.0 ([#152](https://github.com/krateo-blueprints/github-provider-kog/pull/152)); below it a strict client refuses those two RestDefinitions and a non-strict install drops the field ([known issue](./upgrading.md#known-issue-chart-0170-to-0210-declare-an-oasgen-provider-floor-that-is-too-low)). The floor was 0.76.0 before that: 0.76.0 is where a create whose outcome is unknown stops at `CreateOutcomeUnknown` instead of being sent again ([#746](https://github.com/krateo-platformops/oasgen-provider/issues/746)); below it, `Issue`, `RepoDeployment` and a draft `Release` can leave duplicates on GitHub ([below](#work-tracking--issues-releases-deployments)). 0.77.0 was excluded separately, and the floor now implies it: on it a `PullRequest`, `Collaborator` or `UserRepository` whose create outcome is unknown shows `Creating` forever instead of `CreateOutcomeUnknown`, so nothing prompts anyone to act ([#758](https://github.com/krateo-platformops/oasgen-provider/issues/758), fixed in 0.78.0; [below](#a-cr-stuck-after-an-unknown-create)). The chart declares this as `krateo.io/requires-oasgen-provider: ">= 1.5.0"` in `Chart.yaml`. The annotation exists since 0.15.0; chart 0.17.0 to 0.21.0 declare `>= 0.76.0, != 0.77.0`, which understates the need. The Krateo installer's floor gate reads it and refuses to pin this chart beside an oasgen-provider that violates it. A plain `helm install` checks nothing. oasgen-provider has also retracted 0.77.0 itself ([retracted-versions.yaml](https://github.com/krateo-platformops/oasgen-provider/blob/main/retracted-versions.yaml), [#784](https://github.com/krateo-platformops/oasgen-provider/pull/784)), so the installer refuses a 0.77.0 pin whichever chart sits beside it. An earlier floor, 0.61.0, is where oasgen-provider refuses to uninstall a generated CRD whose instances it cannot count when a RestDefinition is removed ([#576](https://github.com/krateo-platformops/oasgen-provider/issues/576)); below it, narrowing `kinds` or uninstalling the chart can cascade-delete live CRs ([below](#keeping-a-repository-when-its-cr-is-deleted)).
 Before that the floor was 0.52.0, which adds `RestDefinition.spec.serverURL`, which `githubBaseUrl` sets for GitHub Enterprise
 (below it the field would be dropped silently and requests would reach api.github.com). Before
 that the floor was 0.38.0, where the `GitRef` pattern admission guard reaches the generated CRD. `GitRef`'s
 create resolves its base sha with `dependentLookups`, a primitive that landed in 0.36.0.
 25 of the 32 kinds also set `compareScope: updatable`, a value
 `RestDefinition` CRDs below 0.23.0 reject on apply so their kinds never appear — the
-earlier floor, now subsumed by 1.5.0.
+earlier floor, now subsumed by 1.8.6.
 
 Nothing else is required. The chart renders 32 ConfigMaps and 32 RestDefinitions and
 nothing more: there is no Deployment, no Service and no image of its own to pull. Every
@@ -227,7 +227,7 @@ external object **whatever the deletion policy says**. From 0.85.2 (unstructured
 v1.30.0) `orphan` wins over every management policy: the controller releases the finalizer
 without calling GitHub. Measured live on 2026-11-25 with a `Repository` carrying both
 annotations: on 0.84.0 the controller sent `DELETE` and the repository was deleted; on 0.94.0 it
-sent nothing and the repository stayed. This chart supports oasgen-provider from 1.5.0, so on a
+sent nothing and the repository stayed. This chart supports oasgen-provider from 1.8.6, so on a
 cluster that may run an older version, still never set `observe-delete` on a CR you protect with
 `orphan`.
 The annotation must be on the CR **before** it is deleted. The portal's builder-publish chart sets it on the `Repository` it
@@ -486,7 +486,9 @@ spec:
 - **`BranchProtection` is the pre-ruleset mechanism, and omitted controls mean OFF.** The
   create/update sends the explicit nulls GitHub requires for `required_status_checks`,
   `enforce_admins`, `required_pull_request_reviews` and `restrictions`, so a control left
-  out is switched off rather than left alone. The branch
+  out is switched off rather than left alone. A CR that sets none of these controls needs
+  oasgen-provider 1.8.6 or later (`enforce_admins` has no CRD default; below 1.8.6 the
+  empty body skips the transform and GitHub answers 422). The branch
   must already have a commit — a protection `PUT` against an empty branch is a `404` —
   and `restrictions` is org-only. Write `contexts` (or `checks`, sorted by `context`) and
   `restrictions` sorted; the observed lists come back that way. Set **exactly one** of

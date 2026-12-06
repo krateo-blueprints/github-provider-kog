@@ -1214,13 +1214,6 @@ defaults:
   value: true
   github: true
   reason: 'Same value as GitHub''s default. Frozen: already materialized into existing CRs (oasgen-provider#562).'
-- kind: BranchProtection
-  method: PUT
-  path: /repos/{owner}/{repo}/branches/{branch}/protection
-  field: enforce_admins
-  value: false
-  github: null
-  reason: GitHub requires the key (nullable, null = off); defaulted so it is always present. chart/assets/branchprotection.yaml
 - kind: DeployKey
   method: POST
   path: /repos/{owner}/{repo}/keys

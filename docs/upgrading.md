@@ -35,10 +35,39 @@ Below 1.5.0 a strict client refuses the two RestDefinitions, so `Collaborator` a
 non-strict install drops the field, and Collaborator login and UserRepository name match case-sensitively again, so a CR
 whose spelling differs in case from GitHub's does not converge. Nothing else changes.
 
-The tags cannot be re-cut and are not retracted. Run oasgen-provider >= 1.5.0 with any of them. The release after 0.21.0
-declares `>= 1.5.0` (the 0.77.0 exclusion is implied), so the installer's floor gate refuses a pin beside an older
+The tags cannot be re-cut and are not retracted. Run oasgen-provider >= 1.5.0 with any of them. 0.21.1 declares
+`>= 1.5.0` and the release after 0.21.1 declares `>= 1.8.6` (see [below](#upgrading-to-the-release-after-0211-oasgen-provider--186-first); each implies the 0.77.0 exclusion), so the installer's floor gate refuses a pin beside an older
 oasgen-provider, and CI now admits every RestDefinition against the oasgen-provider-crds chart at the declared floor
 (`hack/floor-admit.sh`).
+
+## Upgrading to the release after 0.21.1: oasgen-provider >= 1.8.6 first
+
+The next release declares `krateo.io/requires-oasgen-provider: ">= 1.8.6"` (0.21.1 declared `>= 1.5.0`). **Upgrade
+oasgen-provider to >= 1.8.6 BEFORE taking this chart version.** The installer's floor gate refuses a pin beside an
+older oasgen-provider, but a plain `helm upgrade` of this chart does not check it.
+
+Why: this release removes `default: false` from `enforce_admins` in `BranchProtection`. GitHub's branch-protection PUT
+requires `enforce_admins`, `required_pull_request_reviews`, `required_status_checks` and `restrictions` to be present, so
+oasgen-provider has to send explicit nulls for the ones a CR leaves out. Before 1.8.6 it does not do that when the
+assembled body is empty. Measured 2026-12-06 on a kind cluster with a throwaway repository, oasgen-provider 1.8.6 against
+1.8.5, chart at 0a47000, a `BranchProtection` with no protection field set (only `configurationRef`, `owner`, `repo`,
+`branch`):
+
+- **1.8.6**: the create PUT body was `{"enforce_admins":null,"required_pull_request_reviews":null,"required_status_checks":null,"restrictions":null}`.
+  GitHub accepted it, the CR became Ready and `enforce_admins` read back `enabled: false`.
+- **1.8.5**: GitHub answered 422 on every attempt, 131 PUTs in about 22 minutes. The CR was never Ready and the branch
+  stayed unprotected.
+
+A `BranchProtection` that sets at least one protection field is unaffected: with only `required_status_checks` set it
+worked on both versions, and explicit nulls were sent for the other three. So on an older oasgen-provider only CRs with
+no protection field at all fail, by retrying forever against GitHub's 422. Nothing is deleted or changed on GitHub.
+
+This is runtime behaviour, not admission: 1.8.5 and 1.8.6 render byte-identical CRDs for this chart and both admit all 32
+RestDefinitions, so `hack/floor-admit.sh` cannot detect it. The evidence is the measurement in `docs/log.md`. The earlier
+reason for `>= 1.5.0` (`identifierComparison`, see the known issue above) still holds and is implied by 1.8.6.
+
+Check before the upgrade: `oasgen-provider` is at 1.8.6 or later, and list `BranchProtection` CRs that set none of the
+protection fields; those are the ones that were failing or would start failing on an older version.
 
 ## Pre-roll gate: does this release cross an immutable field?
 

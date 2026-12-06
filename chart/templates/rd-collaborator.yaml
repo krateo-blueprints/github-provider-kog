@@ -100,7 +100,7 @@ spec:
         # mixed case> was listed back with the canonical lowercase login). Under the default `exact` a CR spelling the login in another case never
         # matched the item, so the observe reported absent and issued a PUT every reconcile. `caseFold`
         # compares the identifier (`login`) with strings.EqualFold, in the findby match AND in drift
-        # comparison. Needs oasgen-provider >= 1.5.0 (see docs/configuration.md for older versions).
+        # comparison. Needs oasgen-provider >= 1.5.0 (the chart floor is 1.8.6, which implies it; see docs/configuration.md for older versions).
         # Because the CR keeps its own casing in the create/update/delete path `{login}`, GitHub
         # resolves the mixed-case login on those writes (PUT and DELETE both 204, measured).
         identifierComparison: caseFold
