@@ -22,15 +22,21 @@ at once. That was wrong for `kubectl wait`. Measured on kind (in-cluster fake ve
 and returned to `Ready=True` on revert, identically on both versions. Not measured: Helm `--wait` on these states and
 `CorrelationTokenMissing`. `CreateRefusedPersistently` was not reached in a 20-minute test with every create answered
 422 (46 retries, reason stayed `Creating`); the condition that produces it is not known to this repo. The usage section
-is now [Held Ready reasons](usage.md#held-ready-reasons-terminal-in-oasgen-provider--187). Refs krateo-blueprints/github-provider-kog#188.
+is now [Held Ready reasons](usage.md#held-ready-reasons-classified-terminal). Refs krateo-blueprints/github-provider-kog#188.
 Upstream withdrew the waiter definition the same day; the docs now describe terminal as a classification with no identified consumer.
+
+That last statement was also wrong. The consumers were identified from source: plumbing's Helm 4 wait reader
+(`helm4/wait.go` in krateo-platformops/plumbing) reports a CR in a `*.krateo.io` group with a terminal reason as failed, and
+the composition-dynamic-controller child-health rollup in krateo-platformops/core-provider maps a child at `Ready=False` with
+`CreateRefusedPersistently`, `SpecChangeNoUpdateVerb` or `SpecChangeOutsideCompareScope` to a failed child. Neither was measured
+here. The behaviour depends on those components, not on oasgen-provider; the usage section is rewritten accordingly.
 
 ## 2026-12-06 — docs: oasgen-provider 1.8.7 terminal Ready reasons (waits fail at once) (corrected above)
 
 From oasgen-provider 1.8.7, `CorrelationTokenMissing`, `SpecChangeNoUpdateVerb`, `SpecChangeOutsideCompareScope` and
 `CreateRefusedPersistently` are terminal: a Helm `--wait` or `kubectl wait` on one fails at once instead of waiting out its
 timeout (on 1.8.6 and earlier it runs to the timeout). New canonical section
-[Terminal Ready reasons](usage.md#held-ready-reasons-terminal-in-oasgen-provider--187) in usage, linked from the places that
+[Terminal Ready reasons](usage.md#held-ready-reasons-classified-terminal) in usage, linked from the places that
 describe these reasons. Measured on 1.8.7 (kind): an `Issue` `issue_field_values` edit reports
 `Ready=False`/`SpecChangeOutsideCompareScope`, no PATCH carries the field over 420 s, and the CR returns to `Ready=True`
 within 400 s of reverting the edit, so the condition behaves as on 1.8.6. `SpecChangeNoUpdateVerb`,

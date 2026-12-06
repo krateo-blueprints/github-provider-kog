@@ -24,7 +24,7 @@
 # on, so no status schema can be derived — unlike AutomatedSecurityFixes, whose GET has one).
 docs/index.md: the map — what the provider is, the 32 kinds by family, the repo layout, links to the whole bundle
 docs/overview.md: how it works — RestDefinitions + OpenAPI specs → oasgen CRDs + controllers, and why the chart itself runs nothing (all 32 kinds native)
-docs/usage.md: install as a Krateo component, provision the token Secret (per-kind PAT rights differ) + one Configuration per kind, drive the kinds, held Ready reasons (terminal in oasgen-provider >= 1.8.7; kubectl wait still runs to its timeout), verify
+docs/usage.md: install as a Krateo component, provision the token Secret (per-kind PAT rights differ) + one Configuration per kind, drive the kinds, held Ready reasons (classified terminal; consumers and what each does), verify
 docs/configuration.md: the surface — the one value resourceGroup, the per-kind RestDefinition mappings (identifiers, excludedSpecFields, compareScope: 25 updatable / 3 default fullSpec / 1 explicit fullSpec / 3 identifiersAndStatus), invariants
 docs/api.md: the generated github.krateo.io CRDs (32 resource kinds + a <Kind>Configuration each) and the CompositionDefinition derived from values.schema.json
 docs/examples.md: index of the runnable examples
