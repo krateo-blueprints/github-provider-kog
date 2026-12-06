@@ -369,6 +369,10 @@ and it is handled entirely in the RestDefinition, by two jq transforms:
   `nullable` through), so the CR expresses "off" by omission and a `requestTransform`
   turns omission into the explicit `null` the API demands. It tests `has()` rather than
   using `//`, so a deliberate `enforce_admins: false` is not rewritten to null.
+  `enforce_admins` carries no CRD default. A CR that sets none of the body members sends an
+  empty body; below oasgen-provider 1.8.6 the controller skips the `requestTransform` on an
+  empty body and GitHub answers 422, from 1.8.6 the transform runs and sends the four
+  explicit nulls (oasgen-provider#1130). Pending a live test, the chart floor is unchanged.
 - **Response** (`get`): a whole-document `responseTransform` rewrites GitHub's answer back
   into the CR domain once, at the reconcile chokepoint, before status population and drift
   comparison — `{"enabled": bool}` wrappers flattened to bare booleans (nine controls),

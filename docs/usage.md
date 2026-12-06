@@ -486,7 +486,9 @@ spec:
 - **`BranchProtection` is the pre-ruleset mechanism, and omitted controls mean OFF.** The
   create/update sends the explicit nulls GitHub requires for `required_status_checks`,
   `enforce_admins`, `required_pull_request_reviews` and `restrictions`, so a control left
-  out is switched off rather than left alone. The branch
+  out is switched off rather than left alone. A CR that sets none of these controls needs
+  oasgen-provider 1.8.6 or later (`enforce_admins` has no CRD default; below 1.8.6 the
+  empty body skips the transform and GitHub answers 422). The branch
   must already have a commit — a protection `PUT` against an empty branch is a `404` —
   and `restrictions` is org-only. Write `contexts` (or `checks`, sorted by `context`) and
   `restrictions` sorted; the observed lists come back that way. Set **exactly one** of

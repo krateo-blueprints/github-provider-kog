@@ -91,15 +91,13 @@ paths:
                   x-kubernetes-validations:
                     - rule: "has(self.contexts) != has(self.checks)"
                       message: "set exactly one of contexts or checks (GitHub refuses both, and neither, with 422)"
-                # Defaulted so the assembled body is NEVER empty. rest-dynamic-controller skips a
-                # requestTransform on an empty body (fieldmapping.ApplyRequestTransform returns
-                # early), and an empty body would then reach GitHub without the four required
-                # members and be rejected 422. `false` is also GitHub's own default (admins are
-                # not subject to the rules unless you say so), so the default changes nothing but
-                # the presence of the key.
+                # No `default` here (a vendor default copied into the CRD is an OAS-adherence
+                # deviation). Below oasgen-provider 1.8.6 a CR that sets none of the body members
+                # sends an EMPTY body: rest-dynamic-controller skips the requestTransform on an
+                # empty body and GitHub answers 422. From 1.8.6 the transform runs on an empty body
+                # and sends the four explicit nulls (oasgen-provider#1130, fixed by #1132).
                 enforce_admins:
                   type: boolean
-                  default: false
                 required_pull_request_reviews:
                   type: object
                   properties:

@@ -11,6 +11,16 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-06 — test(branchprotection): drop the enforce_admins default (PENDING the live test)
+
+`enforce_admins: default: false` existed only because rest-dynamic-controller skipped the `requestTransform` on an
+empty assembled body (oasgen-provider#1130), so the four required-and-nullable members never became explicit nulls.
+oasgen-provider 1.8.6 (#1132, f821b68) runs the transform on an empty body. This draft removes the default, its
+`defaults:` entry in `hack/oas-adherence-exceptions.yaml`, and swaps the default-scan control in
+`hack/assert-cel-rules.py` for a must-detect injection plus a no-default regression check. Pending a live test on
+1.8.6 with 1.8.5 as control; the `requires-oasgen-provider` floor is deliberately NOT changed and is undecided.
+Do not merge before that test.
+
 ## 2026-12-05 — fix(chart): oasgen-provider floor raised to 1.5.0; CI admits every RestDefinition against it
 
 Chart 0.17.0 (#152, c1853f7) made `rd-collaborator.yaml` and `rd-userrepository.yaml` set
