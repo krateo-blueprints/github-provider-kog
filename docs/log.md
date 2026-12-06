@@ -23,6 +23,7 @@ and returned to `Ready=True` on revert, identically on both versions. Not measur
 `CorrelationTokenMissing`. `CreateRefusedPersistently` was not reached in a 20-minute test with every create answered
 422 (46 retries, reason stayed `Creating`); the condition that produces it is not known to this repo. The usage section
 is now [Held Ready reasons](usage.md#held-ready-reasons-terminal-in-oasgen-provider--187). Refs krateo-blueprints/github-provider-kog#188.
+Upstream withdrew the waiter definition the same day; the docs now describe terminal as a classification with no identified consumer.
 
 ## 2026-12-06 — docs: oasgen-provider 1.8.7 terminal Ready reasons (waits fail at once) (corrected above)
 

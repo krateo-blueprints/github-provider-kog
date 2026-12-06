@@ -863,8 +863,9 @@ spec:
 
 oasgen-provider 1.8.7 (released 2026-12-06) classifies four `Ready=False` reasons as terminal:
 `CorrelationTokenMissing`, `SpecChangeNoUpdateVerb`, `SpecChangeOutsideCompareScope` and
-`CreateRefusedPersistently` (krateo-platformops/oasgen-provider#1157; its `docs/ready-reasons.md` defines terminal as
-a wait failing rather than continuing; [release notes](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.8.7)).
+`CreateRefusedPersistently` (krateo-platformops/oasgen-provider#1157, [release notes](https://github.com/krateo-platformops/oasgen-provider/releases/tag/1.8.7)).
+Terminal is a classification of the reason; no consumer that acts on it (a Helm or `kubectl` waiter, for example) has been
+identified.
 This repo measured what that does to `kubectl wait --for=condition=Ready --timeout=120s` on a CR held in
 `SpecChangeNoUpdateVerb` (`DeployKey` and `RepoDeployment`; kind, in-cluster fake vendor, 2026-12-06): it does not fail
 early on 1.8.7. It ran to its 120 s timeout (exit 1), exactly as on 1.8.6. Helm `--wait` on these states was not
