@@ -133,6 +133,14 @@ jobs:
       # oasgen-provider-crds 1.4.0 (negative control) to refuse at least one RestDefinition. Nothing new
       # is installed: helm is the runner's, as in render_crds.py, and kubectl is the one kind-action set up.
       - run: hack/floor-admit.sh --context kind-cel-admit .
+      # The RUNTIME part of the floor (>= 1.8.6): admission cannot see that a BranchProtection with no protection
+      # field set needs the create requestTransform to run on an empty body. floor-runtime installs
+      # oasgen-provider at the floor in this same cluster (floor-admit removed its CRD on exit), points this chart's
+      # BranchProtection at a fake GitHub in the cluster and requires a first PUT body of four nulls and a Ready CR;
+      # oasgen-provider 1.8.5 must show the bug (PUT without a body, 422, never Ready). A new STEP, not a new job:
+      # main's ruleset requires a fixed list of check names. Images: ghcr.io (oasgen-provider) and docker.io
+      # (python:3.12-alpine, by digest, for the fake).
+      - run: hack/floor-runtime.sh --context kind-cel-admit .
 
   # githubBaseUrl (GitHub Enterprise) must reach every RestDefinition as spec.serverURL, and only
   # when set: a kind that missed it would send the Enterprise token to api.github.com.
