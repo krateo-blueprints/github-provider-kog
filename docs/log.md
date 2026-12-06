@@ -11,6 +11,25 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-06 — PullRequest: explicit findby mapping for sort/direction; CreateRefusedPersistently measured
+
+Chart: the PullRequest findby verb now carries `requestFieldMapping` (`inQuery: sort` from `spec.sort`, `inQuery: direction`
+from `spec.direction`). oasgen-provider 1.9.0 stops filling findby query parameters from same-named fields
+(krateo-platformops/oasgen-provider commit 59e7511) and warns at generation time about a findby query parameter with no
+explicit mapping; without the mapping, sort/direction would silently stop being sent on 1.9.0. Measured on kind with a fake
+vendor, oasgen-provider 1.8.6 and 1.8.7: an explicit inQuery mapping on the findby verb is honoured. A mapping sourced from
+`spec.direction` made the request carry `sort=asc` while `spec.sort` was created, and removed `spec.sort` from the generated
+CRD; a mapping sourced from `spec.sort` itself kept the generated CRD byte-identical to the unmapped one and sent
+`sort=created`. So the source must be the same-named spec field. CRD unchanged (measured byte-identical with the
+self-sourced mapping). Docs in usage say sort/direction are sent through an explicit mapping.
+
+Docs: `CreateRefusedPersistently` was reached on oasgen-provider 1.8.7 (kind, fake vendor): a `DeployKey` whose every create was
+answered 422 reported it 3721 s after Ready's `lastTransitionTime` (threshold: one hour, `DefaultCreateRefusalReportAfter`),
+after 130 create attempts; retries continued after it (2 in the next 60 s); no `Ready=Unknown` in the window and
+`lastTransitionTime` constant. This supersedes the 20-minute non-result. Per upstream the hour restarts on any `Ready=Unknown`
+(upstream plans a write-once annotation anchor), and it clears when the vendor accepts the create with no spec change; the
+clearing is not measured here. Refs krateo-blueprints/github-provider-kog#188.
+
 ## 2026-12-06 — docs: correction, kubectl wait does not fail early on terminal Ready reasons
 
 The entry below this one (PR #187) claimed that from oasgen-provider 1.8.7 a Helm `--wait` or `kubectl wait` on

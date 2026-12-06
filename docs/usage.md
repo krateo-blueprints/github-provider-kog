@@ -737,7 +737,8 @@ spec:
   pull requests and matching `head` and `base`. GitHub allows one open pull request per
   pair, so at most one can match. Closed and merged pull requests are not listed.
   - `spec.sort` (`created`, `updated`, `popularity`, `long-running`) and `spec.direction` (`asc`,
-    `desc`) are optional. They are sent only on this list request and only reorder it. The walk reads
+    `desc`) are optional. They are sent on this list request through an explicit `requestFieldMapping`
+    on the findby verb, which keeps them working on oasgen-provider 1.9.0, where same-named auto-fill stops. They only reorder it. The walk reads
     every page, so they cannot exclude a pull request. There is no default: leave them out and GitHub
     applies its own order. They take effect only while the pull request is being found (on create or adopt). Changing them on an existing PullRequest has no effect. From oasgen-provider 1.8.1 it is reported as Ready=False with reason SpecChangeOutsideCompareScope, and reverting the change clears it. that state is classified as terminal ([Held Ready reasons](#held-ready-reasons-classified-terminal)).
   - Up to chart 0.14.0 the list included them, so a new CR for a pair that had an older
@@ -887,7 +888,7 @@ descriptions above are from their source.
 | `SpecChangeOutsideCompareScope` | Editing, after creation, a field the controller does not compare: `Issue` `issue_field_values`; `PullRequest` `sort`/`direction` | Revert the edit (the CR returns to `Ready=True`) | `Issue` `issue_field_values`: yes (kind, 2026-12-06). `PullRequest` `sort`/`direction`: no, reported as `SpecChangeOutsideCompareScope` (measured on 1.8.2 only) |
 | `SpecChangeNoUpdateVerb` | Editing a spec field of `DeployKey` or `RepoDeployment` that the controller does not compare | Revert the edit | yes, `DeployKey` `spec.title` and `RepoDeployment` `spec.description`, 1.8.6 and 1.8.7 (kind, 2026-12-06) |
 | `CorrelationTokenMissing` | Not described here beyond the release's terminal semantics | Not measured | No |
-| `CreateRefusedPersistently` | Not known to this repo | Not measured | not reached (see below) |
+| `CreateRefusedPersistently` | Every create of the CR answered with a refusal (a `DeployKey` create answered 422) for one hour of wall-clock time (upstream's `DefaultCreateRefusalReportAfter`) | Per upstream, it clears when the vendor starts accepting the create, with no spec change; not measured here | yes, `DeployKey`, 1.8.7 (kind, 2026-12-06): reported 3721 s after Ready's `lastTransitionTime` (see below) |
 
 Measured by this repo (kind, in-cluster fake vendor, 2026-12-06), identical on oasgen-provider 1.8.6 and 1.8.7:
 - `Issue` `issue_field_values` edited after creation reports `Ready=False`/`SpecChangeOutsideCompareScope`; nothing is
@@ -897,9 +898,14 @@ Measured by this repo (kind, in-cluster fake vendor, 2026-12-06), identical on o
   within 1 s; it held for 300 s with nothing sent to GitHub; reverting the edit returned the CR to `Ready=True`.
 - `kubectl wait --for=condition=Ready --timeout=120s` on a CR held in `SpecChangeNoUpdateVerb` ran to its 120 s timeout
   (exit 1) on both versions, for `DeployKey` and `RepoDeployment`.
-- `CreateRefusedPersistently` was not reached on either version: not reached in a 20-minute test with every create
-  answered 422 (a `DeployKey` create was retried 46 times in 1200 s and the Ready reason stayed `Creating`); the
-  condition that produces it is not known to this repo.
+- `CreateRefusedPersistently` measured on oasgen-provider 1.8.7 (kind, fake vendor, 2026-12-06): a `DeployKey` whose every
+  create was answered 422 reported `CreateRefusedPersistently` 3721 s after its Ready condition's `lastTransitionTime`
+  (upstream's threshold is one hour of wall-clock refusal, `DefaultCreateRefusalReportAfter`). There were 130 create attempts
+  before it appeared, and retries continued after it (2 in the next 60 s). There was no `Ready=Unknown` during the window,
+  and `lastTransitionTime` stayed constant. The earlier 20-minute non-result is superseded. Caveat: per upstream, the hour is
+  anchored on Ready's `lastTransitionTime`, so any `Ready=Unknown` (an observe error) restarts it; upstream plans to anchor it
+  on a write-once annotation instead. How to clear it: per upstream, it clears when the vendor starts accepting the create,
+  with no spec change; that is not measured here.
 - `CorrelationTokenMissing` was not measured.
 
 Deleting and recreating the CR does not clear the state safely for these kinds:
