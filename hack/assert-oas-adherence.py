@@ -36,7 +36,7 @@ until the entry is removed. So the exceptions file is the complete, current list
 DEFAULTS. A CRD `default` is written by the apiserver into every CR, existing ones included, and
 cannot be withdrawn afterwards (oasgen-provider#562). GitHub's own default applies only to a create
 that omits the field, so leaving the field out is what keeps GitHub's behaviour. The rule
-(Diego, 2026-11-10): new fields never copy GitHub's `default`; the defaults the chart already had
+(the maintainer, 2026-11-10): new fields never copy GitHub's `default`; the defaults the chart already had
 are frozen, each listed under `defaults:` with its value and GitHub's own (checked here, so the
 file cannot misstate either).
 

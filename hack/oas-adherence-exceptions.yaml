@@ -8,7 +8,7 @@
 #           D unmodelled: blocked upstream; `restore` names the blocking issue
 # row       the deviation review (2026-11-10) row; "new" = found by this check's nested comparison
 #
-# defaults: the asset `default`s, frozen (Diego, 2026-11-10). A CRD default is materialized into
+# defaults: the asset `default`s, frozen (the maintainer, 2026-11-10). A CRD default is materialized into
 # every existing CR and cannot be withdrawn (oasgen-provider#562), so new fields never copy one.
 # `github` is GitHub's own schema default (null = none declared); the check verifies both values.
 github_oas_commit: fa8d7bfb041cc9ef90ac51dcb8ed8cc8a0007166
@@ -216,7 +216,7 @@ exceptions:
   deviation: dropped
   fields:
   - issue_field_values
-  restore: 'not restored: drift (GitHub returns a different shape; create-time only, Diego 2026-12-02)'
+  restore: 'not restored: drift (GitHub returns a different shape; create-time only, the maintainer 2026-12-02)'
   reason: 'GitHub takes [{field_id, value}] but returns [{issue_field_id, issue_field_name, node_id, data_type, value, ...}],
     with multi-select values in multi_select_options, so as a compared field it would never converge and would PATCH on
     every reconcile, forever. Sent once, at create. chart/assets/issue.yaml'
@@ -590,7 +590,7 @@ exceptions:
   reason: These FILTER the list. A user-set value can hide the repository from findby; the controller then
     re-creates it and GitHub answers 422 "name already exists". Unlike sort/direction (which only reorder), they
     are not safe to expose.
-  restore: 'not restored: safety (Diego, 2026-12-02)'
+  restore: 'not restored: safety (the maintainer, 2026-12-02)'
 - row: new
   category: C
   kind: Autolink
@@ -1104,7 +1104,7 @@ exceptions:
   deviation: enum-added
   fields:
   - visibility
-  reason: 'internal is added to GitHub public|private on purpose (Diego, 2026-11-11): the GET schema documents it
+  reason: 'internal is added to GitHub public|private on purpose (the maintainer, 2026-11-11): the GET schema documents it
     (public, private, or internal) and Enterprise organizations create internal repositories, which githubBaseUrl
     supports. chart/assets/repository.yaml'
 - row: new

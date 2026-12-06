@@ -125,7 +125,7 @@ requires at least one refusal, so a blind guard fails.
 
 - **`Issue` create (`POST`) body carries `issue_field_values` again**, as GitHub's description declares it at
   `github_oas_commit`, with the `value` `oneOf` string | number | string-array kept and no `default`. It is create-time only,
-  like `labels` and `assignees` (Diego, 2026-12-02): GitHub takes `[{field_id, value}]` but returns
+  like `labels` and `assignees` (the maintainer, 2026-12-02): GitHub takes `[{field_id, value}]` but returns
   `[{issue_field_id, issue_field_name, node_id, data_type, value, ...}]` (multi-select values in `multi_select_options`),
   so a compared field would never converge. The create entry (row 14, category D) is removed; the PATCH entry is now
   category B (not restored: drift), so D is empty.
@@ -988,7 +988,7 @@ old listing and once with the new one, on one repository with hand-made history:
   never landed stopped at `CreateOutcomeUnknown`; a CR whose own create landed still
   found it. Token never in the logs; clusters and repositories deleted.
 
-Diego chose `state=open`. The cost is that a CR whose `status.number` is lost after its
+The maintainer chose `state=open`. The cost is that a CR whose `status.number` is lost after its
 pull request merged cannot find it again (see the usage guide). oasgen-provider#789, still a
 draft, would make findby refuse when more than one item matches; with `state=all` that would
 have left such CRs stuck, and with `state=open` it cannot fire. `hack/assert-drift-invariants.py`
@@ -1136,7 +1136,7 @@ create whose outcome is unknown stops at `CreateOutcomeUnknown` instead of being
 `Release` can leave duplicate objects on GitHub with nothing tracking them (measured on 0.75.0
 and on 0.76.0; see the entry below). The 32 CRDs render identically on 0.75.0 and 0.76.0, so
 the raise changes no schema. 0.61.0's CRD-uninstall refusal and the earlier floors are now
-subsumed. Diego chose to raise it. Which installer tag pins oasgen-provider 0.76.0, and when
+subsumed. The maintainer chose to raise it. Which installer tag pins oasgen-provider 0.76.0, and when
 each cluster rolls, are decided separately in the installer session.
 
 ## 2026-11-16 — docs: oasgen-provider 0.76.0 closes the fourth duplicate-create route; recovering a stuck CR, measured
@@ -1507,7 +1507,7 @@ assignees).
   all rejected.
 - **Drift:** a CR that omits the fields compares nothing new. A CR that sets them has
   `allowed_actors` and `required_reviewers` compared by index, like `rules`.
-- **Live, approved by Diego:** a throwaway repo and team on the Team-plan org, both deleted
+- **Live, approved by the maintainer:** a throwaway repo and team on the Team-plan org, both deleted
   afterwards. GitHub accepted all three actor types and returned both arrays in submit order, on
   POST, two GETs and a re-PUT. Only the key order inside a reviewer entry changed, and that is a
   map, so it doesn't count as drift.
@@ -1551,7 +1551,7 @@ The documented floor goes from 0.52.0 to **0.61.0**. 0.61.0 is where oasgen-prov
 uninstall a generated CRD whose instances it cannot count when a RestDefinition is removed (#576).
 Below it, narrowing `kinds` or uninstalling the chart can cascade-delete live CRs (measured on
 0.60.0; see the 2026-11-12 docs entries below). 0.52.0's `spec.serverURL` is still why
-`githubBaseUrl` needs that version, and the earlier floors are now subsumed. Diego chose to raise it
+`githubBaseUrl` needs that version, and the earlier floors are now subsumed. The maintainer chose to raise it
 in the release after 0.10.0, tagged once demo runs oasgen ≥ 0.61.0. 057 runs 0.61.0 since installer
 0.3.603.
 
@@ -1561,7 +1561,7 @@ usage.md now explains how to recover from a CRD left `Terminating` / `InstanceDe
 the pre-0.61.0 RestDefinition-delete hole. The deletions are pending: when the controller comes back,
 it runs them. Measured on kind (oasgen 0.60.0, in-cluster fake API that logged every request): once
 the RestDefinition was re-applied, the unannotated CR received 1 DELETE and the orphan-annotated one
-received 0. The remedy is to annotate before restoring. Diego asked for the section.
+received 0. The remedy is to annotate before restoring. The maintainer asked for the section.
 
 ## 2026-11-12 — docs: the orphan annotation's one override, and the RestDefinition-delete hole before oasgen 0.61.0
 
@@ -1574,12 +1574,12 @@ received 0. The remedy is to annotate before restoring. Diego asked for the sect
   (`InstanceDeletionInProgress`), and Undeploy had already removed its controller. oasgen 0.61.0
   refuses the same input (#576), and so does #611 (#609). The rule is now in the docs: do not
   narrow `kinds` or uninstall on a cluster with live CRs below oasgen 0.61.0. The chart floor
-  stays 0.52.0 for now and moves to 0.61.0 in the next release (Diego, 2026-11-12).
+  stays 0.52.0 for now and moves to 0.61.0 in the next release (the maintainer, 2026-11-12).
 
 ## 2026-11-12 — feat: UserRepository `visibility` limited to public|private
 
 GitHub's `POST /user/repos` declares no `visibility`. The field is kept so it can be set at creation
-(oas-adherence-exceptions row 38b), and it was a free string. Diego chose to enumerate the two values
+(oas-adherence-exceptions row 38b), and it was a free string. The maintainer chose to enumerate the two values
 a personal repository can have, `public` and `private`. `internal` exists only in organizations, so,
 unlike `Repository`, UserRepository does not accept it. A typo is now rejected at apply instead of
 reaching GitHub. No UserRepository CRs exist on 057 or demo. Found during the 0.10.0 post-roll check
@@ -1590,7 +1590,7 @@ on 057, which also corrected docs/api.md: it still said Repository `visibility` 
 `assert-oas-adherence.py` now compares a flattened union field by field with the merge of GitHub's
 members, so the ruleset `rules[]` model is checked rather than skipped. What it found:
 - **OrgRuleset carried `merge_queue` and `license_compliance_scanning`**, which GitHub's org-ruleset
-  schema lacks. Diego asked for a live test first. A disabled org ruleset matching no repository
+  schema lacks. The maintainer asked for a live test first. A disabled org ruleset matching no repository
   (deleted afterwards, 0 left) was refused for both with "Invalid property /rules/0: data matches no
   possible input", while a `deletion` control was accepted. Both types, and merge_queue's 7
   parameters, are removed from OrgRuleset. No OrgRuleset CRs existed on 057.
@@ -1606,7 +1606,7 @@ members, so the ruleset `rules[]` model is checked rather than skipped. What it 
 The three category-D enum differences found by the type/enum check (#69):
 - **Repository `visibility`** gets an enum. It is `public`, `private` and `internal`: GitHub's create
   body lists only the first two, but its GET schema documents `internal`, and Enterprise
-  organizations create internal repositories, which `githubBaseUrl` now supports (Diego's choice).
+  organizations create internal repositories, which `githubBaseUrl` now supports (the maintainer's choice).
   It is listed as a reasoned exception, `enum-added` (C).
 - **PullRequest PATCH `state`** gets GitHub's `open|closed`. It is update-only, so it is not yet
   settable from a CR.
@@ -1616,7 +1616,7 @@ ruleset.
 
 ## 2026-11-11 — ci: the adherence check compares types and enums too
 
-Diego chose to extend `hack/assert-oas-adherence.py` beyond fields and `required`. It now also reports
+The maintainer chose to extend `hack/assert-oas-adherence.py` beyond fields and `required`. It now also reports
 `type-narrowed`, `type-changed`, `enum-dropped`, `enum-added`, `enum-narrowed` and `param-type`.
 `nullable`/`null` are ignored (oasgen does not carry them), and a scalar `oneOf` counts as a union of types.
 
@@ -1636,7 +1636,7 @@ from Milestone `state` fails as `enum-narrowed`.
 
 ## 2026-11-10 — feat: GitHub Enterprise through `githubBaseUrl`
 
-Closes the GitHub Enterprise parity gap with the legacy github-provider. Diego's choices: one value
+Closes the GitHub Enterprise parity gap with the legacy github-provider. The maintainer's choices: one value
 for every kind, oasgen floor raised to 0.52.0, validation by oasgen's own URL rule.
 
 - **`githubBaseUrl`** (values and values.schema.json, empty by default) renders
@@ -1674,7 +1674,7 @@ invalidated there.
   them; both act once, at create. `title` is no longer required, because GitHub requires only `head`
   and `base`, with `title` required unless `issue` is given. That is a cross-field rule a CRD cannot
   express (oasgen-provider#396).
-- **Row 22, measured instead of assumed.** Diego asked for a live test before restoring
+- **Row 22, measured instead of assumed.** The maintainer asked for a live test before restoring
   `maintainer_can_modify` to the update body. On a throwaway same-repo PR in krateo-blueprints,
   GitHub stored `false` when create sent `true`, and refused `PATCH true` with 422 "Fork collab can
   only be enabled on cross-repo pull requests". As a compared field it would 422 every reconcile for
@@ -1704,7 +1704,7 @@ with every `default` stripped (frozen-defaults rule, oasgen-provider#562).
 
 ## 2026-11-10 — ci: every deviation from GitHub's OpenAPI is listed and checked
 
-Diego asked for the chart to be 100% adherent to GitHub's OpenAPI. The deviation review that
+The maintainer asked for the chart to be 100% adherent to GitHub's OpenAPI. The deviation review that
 followed found 55 field-level deviations; this adds the gate that keeps the list complete.
 
 - **`hack/assert-oas-adherence.py`** (lint job `oas-adherence`) compares each of the 123
@@ -1715,7 +1715,7 @@ followed found 55 field-level deviations; this adds the gate that keeps the list
   entries) with its category and reason. #58–#62, merged the same day, restored 24 fields and
   deleted their entries. The remaining category D entries say `todo` or name the issue holding
   them (oasgen-provider#563 for Issue `issue_field_values`).
-- **Defaults are frozen** (Diego, 2026-11-10): no new asset copies a GitHub `default`; the 34
+- **Defaults are frozen** (the maintainer, 2026-11-10): no new asset copies a GitHub `default`; the 34
   existing declarations (29 kind/field pairs) are listed with GitHub's own value. Removing `make_latest`'s default from #58 was
   the first application.
 - Negative controls: restoring a field without deleting its entry fails as stale; adding a
