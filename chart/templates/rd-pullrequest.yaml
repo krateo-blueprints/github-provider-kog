@@ -113,6 +113,11 @@ spec:
         method: GET
         path: /repos/{owner}/{repo}/pulls
         identifiersMatchPolicy: AND
+        requestFieldMapping:
+          - inQuery: sort
+            inCustomResource: spec.sort
+          - inQuery: direction
+            inCustomResource: spec.direction
         queries:
           # state=open, NOT all. GitHub allows at most ONE open PR per head/base, so an open-only list
           # matches at most one item, and that item is this CR's PR (or the PR a group-B create was
@@ -162,9 +167,25 @@ spec:
         # theirs). `state=open` is a static `queries` entry, not an OAS parameter, so it never reaches
         # the spec either. The two exceptions are `sort` and `direction`, which the asset declares on
         # the list operation on purpose: they are optional spec fields that only REORDER the list, and
-        # the walk reads every page, so no value can hide the match. They are not excluded, have no
-        # default, and are sent on the findby list request only. `head` and `base` stay undeclared
-        # (they collide with the spec fields of the same name and would act as filters).
+        # the walk reads every page, so no value can hide the match. They are not excluded and have no
+        # default. `head` and `base` stay undeclared (they collide with the spec fields of the same
+        # name and would act as filters).
+        #
+        # sort/direction are sent on the findby list request through the explicit requestFieldMapping
+        # above. oasgen-provider 1.9.0 stops filling findby query parameters from same-named fields
+        # (krateo-platformops/oasgen-provider commit 59e7511, "stop auto-filling findby query
+        # parameters from fields by name") and warns at generation time about a findby query
+        # parameter with no explicit mapping. Without this mapping, sort/direction would silently stop
+        # being sent on 1.9.0, and the definition would warn.
+        #
+        # Measured 2026-12-06 on kind with a fake vendor, oasgen-provider 1.8.6 and 1.8.7: an explicit
+        # inQuery mapping on the findby verb is honoured. A mapping sourced from spec.direction made
+        # the request carry sort=asc while spec.sort was created; that mapping also removed spec.sort
+        # from the generated CRD. A mapping sourced from spec.sort itself kept the generated CRD
+        # byte-identical to the unmapped one and sent sort=created.
+        #
+        # So the source field MUST be the same-named spec field: mapping a parameter from a different
+        # field removes the parameter's own spec field from the CRD.
         pagination:
           type: pageNumber
           pageNumber:
