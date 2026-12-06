@@ -35,14 +35,14 @@ Below 1.5.0 a strict client refuses the two RestDefinitions, so `Collaborator` a
 non-strict install drops the field, and Collaborator login and UserRepository name match case-sensitively again, so a CR
 whose spelling differs in case from GitHub's does not converge. Nothing else changes.
 
-The tags cannot be re-cut and are not retracted. Run oasgen-provider >= 1.5.0 with any of them. The release after 0.21.0
-declared `>= 1.5.0` and the one after that `>= 1.8.6` (see [below](#upgrading-to-the-release-after-0210-oasgen-provider--186-first); each implies the 0.77.0 exclusion), so the installer's floor gate refuses a pin beside an older
+The tags cannot be re-cut and are not retracted. Run oasgen-provider >= 1.5.0 with any of them. 0.21.1 declares
+`>= 1.5.0` and the release after 0.21.1 declares `>= 1.8.6` (see [below](#upgrading-to-the-release-after-0211-oasgen-provider--186-first); each implies the 0.77.0 exclusion), so the installer's floor gate refuses a pin beside an older
 oasgen-provider, and CI now admits every RestDefinition against the oasgen-provider-crds chart at the declared floor
 (`hack/floor-admit.sh`).
 
-## Upgrading to the release after 0.21.0: oasgen-provider >= 1.8.6 first
+## Upgrading to the release after 0.21.1: oasgen-provider >= 1.8.6 first
 
-The next release declares `krateo.io/requires-oasgen-provider: ">= 1.8.6"` (it was `>= 1.5.0`). **Upgrade
+The next release declares `krateo.io/requires-oasgen-provider: ">= 1.8.6"` (0.21.1 declared `>= 1.5.0`). **Upgrade
 oasgen-provider to >= 1.8.6 BEFORE taking this chart version.** The installer's floor gate refuses a pin beside an
 older oasgen-provider, but a plain `helm upgrade` of this chart does not check it.
 
