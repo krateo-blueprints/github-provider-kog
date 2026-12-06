@@ -11,15 +11,26 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
-## 2026-12-06 — test(branchprotection): drop the enforce_admins default (PENDING the live test)
+## 2026-12-06 — feat!: drop the enforce_admins default; oasgen-provider floor raised to 1.8.6
 
 `enforce_admins: default: false` existed only because rest-dynamic-controller skipped the `requestTransform` on an
 empty assembled body (oasgen-provider#1130), so the four required-and-nullable members never became explicit nulls.
-oasgen-provider 1.8.6 (#1132, f821b68) runs the transform on an empty body. This draft removes the default, its
+oasgen-provider 1.8.6 (#1132, f821b68) runs the transform on an empty body. This change removes the default, its
 `defaults:` entry in `hack/oas-adherence-exceptions.yaml`, and swaps the default-scan control in
-`hack/assert-cel-rules.py` for a must-detect injection plus a no-default regression check. Pending a live test on
-1.8.6 with 1.8.5 as control; the `requires-oasgen-provider` floor is deliberately NOT changed and is undecided.
-Do not merge before that test.
+`hack/assert-cel-rules.py` for a must-detect injection plus a no-default regression check.
+
+Measured live 2026-12-06 (kind cluster, throwaway GitHub repository, oasgen-provider 1.8.6 against 1.8.5 as control,
+chart at 0a47000). A `BranchProtection` with no body fields (only `configurationRef`, `owner`, `repo`, `branch`):
+on 1.8.6 the create PUT body was `{"enforce_admins":null,"required_pull_request_reviews":null,"required_status_checks":null,"restrictions":null}`,
+GitHub accepted it, the CR became Ready and `enforce_admins` read back `enabled: false`; on 1.8.5 GitHub answered 422 on
+every attempt (131 PUTs in about 22 minutes), the CR was never Ready and the branch stayed unprotected. A CR with only
+`required_status_checks` set worked on both versions, with explicit nulls sent for the other three. So without the
+default, oasgen-provider below 1.8.6 cannot create an all-empty `BranchProtection`.
+
+Decision (the maintainer): the default is dropped and the `requires-oasgen-provider` floor is raised from `>= 1.5.0` to
+`>= 1.8.6`. The reason is runtime, not admission: 1.8.5 and 1.8.6 render byte-identical CRDs for this chart and both
+admit all 32 RestDefinitions, so `hack/floor-admit.sh` (which keeps `NEG_VERSION=1.4.0` for `identifierComparison`)
+proves only the 1.5.0 admission part; this measurement is the evidence for 1.8.6. Upgrade note: docs/upgrading.md.
 
 ## 2026-12-05 — fix(chart): oasgen-provider floor raised to 1.5.0; CI admits every RestDefinition against it
 

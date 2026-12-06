@@ -7,6 +7,12 @@
 #
 #   hack/floor-admit.sh --context kind-<name> [<repo root>]
 #
+# NOTE: this guard proves only the ADMISSION part of the floor (RestDefinition fields the CRDs accept). The
+# 1.8.6 part of the floor is RUNTIME behaviour (a BranchProtection with no protection field set sends an
+# all-empty body, which oasgen-provider below 1.8.6 gets 422 for) and admission cannot see it: 1.8.5 and
+# 1.8.6 render byte-identical CRDs for this chart and both admit all 32. Its evidence is the 2026-12-06 live
+# measurement recorded in docs/log.md.
+#
 # 1. reads the floor: the lowest `>=` bound of krateo.io/requires-oasgen-provider in chart/Chart.yaml
 #    (fails loudly if it cannot be parsed);
 # 2. installs the published oasgen-provider-crds chart at the floor and requires EVERY RestDefinition that
