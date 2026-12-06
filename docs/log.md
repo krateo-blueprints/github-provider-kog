@@ -11,6 +11,18 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-06 — ci: guard the runtime part of the oasgen-provider floor (BranchProtection empty body)
+
+`hack/floor-admit.sh` proves only that the declared floor admits the RestDefinitions; the `>= 1.8.6` part is runtime
+behaviour (below), which admission cannot see. `hack/floor-runtime.sh` now runs oasgen-provider (and its CRDs chart) at the
+floor from Chart.yaml in the `oas-adherence` job's kind cluster, installs this chart with only `BranchProtection` and
+`githubBaseUrl` pointing at a fake GitHub (`hack/fake-github.py`, stdlib, in the cluster, plain http: the host policy
+permits the document's own scheme and `spec.serverURL` is the document's server), creates a `BranchProtection` with only
+`configurationRef`, `owner`, `repo` and `branch`, and requires the first create PUT body to be exactly the four nulls and the
+CR to be Ready. The negative control repeats it on oasgen-provider 1.8.5 and must see a PUT without a body, a 422 and no
+Ready, else it fails with "floor-runtime guard blind". It is a new step of the existing job, not a new check name.
+Closes krateo-blueprints/github-provider-kog#183.
+
 ## 2026-12-06 — feat!: drop the enforce_admins default; oasgen-provider floor raised to 1.8.6
 
 `enforce_admins: default: false` existed only because rest-dynamic-controller skipped the `requestTransform` on an
