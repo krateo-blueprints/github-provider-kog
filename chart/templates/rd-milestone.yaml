@@ -10,10 +10,18 @@ spec:
   resourceGroup: {{ .Values.resourceGroup }}
   resource:
     kind: Milestone
-    # `number` (not `title`) identifies a milestone: GitHub allows two milestones with the same
-    # title, and the item path is keyed by number. It is a property of the GET response.
+    # IDENTITY is `title`, as PullRequest's is head+base: a milestone's number is assigned by GitHub
+    # and lives only in status, so a CR that created its milestone but lost the status write has no
+    # number to observe by. GitHub keeps `title` unique per repository (a duplicate create was
+    # refused, measured: docs/log.md 2026-11-14, #676), so the findby below can locate the milestone
+    # from spec alone. get/update/delete still bind {milestone_number} from status.number through
+    # the requestFieldMapping below: identifiers drive findby MATCHING, not the get path, so a CR
+    # with a recorded number keeps observing by get exactly as before. `number` stays in
+    # additionalStatusFields. Identifiers are not projected into the spec (oasgen
+    # IncludeIdentifiersInSpec defaults off), but they are appended to the status schema, so
+    # status gains `title`, which is additive.
     identifiers:
-      - number
+      - title
     additionalStatusFields:
       - number
       - id
@@ -62,6 +70,54 @@ spec:
       - action: create
         method: POST
         path: /repos/{owner}/{repo}/milestones
+      # OBSERVE for a CR with no status.number: find the milestone by title. The get below cannot
+      # be built without status.number, so observe falls through to this findby, which lists the
+      # repository's milestones and matches the one whose title equals spec.title. It recovers a
+      # create that succeeded at GitHub whose status write was lost (oasgen-provider 1.10.0 warns
+      # ObserveAddressedByCreatePopulatedStatus without a route like this). Part of #194.
+      - action: findby
+        method: GET
+        path: /repos/{owner}/{repo}/milestones
+        identifiersMatchPolicy: AND
+        queries:
+          # state=all, because the endpoint defaults to state=open: a CLOSED milestone holding the
+          # title would be missed, the create would then be refused on the duplicate title, and
+          # the CR would loop on that refusal.
+          #
+          # OPEN QUESTION, not yet measured: whether GitHub's title uniqueness also covers CLOSED
+          # milestones. If it does not, state=all can adopt a closed milestone that a create would
+          # have been allowed to duplicate. Compare PullRequest, where state=all adopted closed
+          # PRs and state=open was chosen (see its findby comment and docs/log.md). To be measured
+          # before this merges.
+          #
+          # `state` is also a SPEC field of this kind (the create body's open/closed, what the CR
+          # wants the milestone to be). The two do not meet: `state` is not declared on the list
+          # operation in assets/milestone.yaml, and from oasgen-provider 1.9.0 a findby query
+          # parameter is no longer filled from a same-named field, so spec.state is never sent
+          # here; this static query is the only `state` on the request (on an older oasgen, which
+          # does fill by name, the static query wins over spec). It adds no property to the CRD
+          # and removes none: spec.state is still the create body's field, and it still governs
+          # create and update. A CR with spec.state closed is found when it is closed, which is
+          # the reason for `all`.
+          - name: state
+            value: all
+        # Walk EVERY page, as PullRequest does: the pageNumber paginator sets per_page and page on
+        # the URL itself, so a repository with more than 100 milestones is read in full. `page` and
+        # `per_page` are not declared on the list operation (the adherence exceptions list them),
+        # so neither becomes a spec field, and no excludedSpecFields entry is needed. End of
+        # collection is the short-page rule; running out of maxPages is Indeterminate, never
+        # "not found", so it cannot cause a duplicate create.
+        pagination:
+          type: pageNumber
+          pageNumber:
+            request:
+              pageIn: query
+              pagePath: page
+              startPage: 1
+              sizeIn: query
+              sizePath: per_page
+              pageSize: 100
+            maxPages: 50
       - action: get
         method: GET
         path: /repos/{owner}/{repo}/milestones/{milestone_number}
