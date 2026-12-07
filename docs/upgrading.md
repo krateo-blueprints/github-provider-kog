@@ -40,6 +40,27 @@ The tags cannot be re-cut and are not retracted. Run oasgen-provider >= 1.5.0 wi
 oasgen-provider, and CI now admits every RestDefinition against the oasgen-provider-crds chart at the declared floor
 (`hack/floor-admit.sh`).
 
+## oasgen-provider 1.9.0 needs chart 0.22.1 or later
+
+Chart 0.22.1 (released 2026-12-07, tag on commit 53fc8b9) keeps the floor `krateo.io/requires-oasgen-provider: ">= 1.8.6"`,
+but oasgen-provider 1.9.0 (released 2026-12-06) stops filling a findby query parameter from a same-named spec or status
+field: it is sent only when an explicit mapping (or a static query) supplies it. Chart 0.22.0 and earlier have no such
+mapping on the PullRequest findby verb, so on 1.9.0 the findby list request is sent without `sort` and `direction` even
+when the CR sets them (measured request: `page=1&per_page=100&state=open`). Generation warns, on the PullRequest
+RestDefinition only: `findby query parameter "sort" has no explicit mapping` (and the same for `"direction"`). Rendering
+all 32 RestDefinitions on 1.9.0 showed no other new warning.
+
+Fix: upgrade the chart to 0.22.1 or later before, or together with, moving oasgen-provider to 1.9.0. On 0.22.1 the request
+carries both (`direction=asc&page=1&per_page=100&sort=created&state=open` for a CR with `sort: created`,
+`direction: asc`), the warning is gone, and the generated CRDs are identical to 0.22.0's (all 64, 32 resource and 32
+configuration). On oasgen-provider 1.8.6 and 1.8.7, 0.22.0 and 0.22.1 behave the same (both send `sort` and `direction`).
+The installer's floor gate cannot express this, because the annotation is a floor on oasgen-provider and not a ceiling, so
+it is a manual pairing.
+
+Measured 2026-12-06/07 on kind with a fake GitHub, oasgen-provider 1.9.0: validation chain 6 of 6 layers (render diff
+against 1.8.7 empty, strict admission 32 of 32, install with 32 RestDefinitions Ready, controller layers), findby test
+36 of 36.
+
 ## Upgrading to the release after 0.21.1: oasgen-provider >= 1.8.6 first
 
 The next release declares `krateo.io/requires-oasgen-provider: ">= 1.8.6"` (0.21.1 declared `>= 1.5.0`). **Upgrade
