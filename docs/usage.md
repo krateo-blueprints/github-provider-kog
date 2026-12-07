@@ -208,6 +208,25 @@ Five things to know before you apply it:
 [Keeping a repository when its CR is deleted](#keeping-a-repository-when-its-cr-is-deleted).
 The full spec/status field list is in [api](./api.md).
 
+### `custom_properties` is create-only
+
+`spec.custom_properties` (an open object of property name to value) is sent in the create body (`POST /orgs/{org}/repos`)
+and is not part of the update body (`PATCH /repos/{org}/{name}`). It takes effect only when the repository is created.
+Measured on oasgen-provider 1.11.0 (kind, fake GitHub, 2026-12-07), editing it on an existing `Repository` shows:
+
+- Within about 1 s the controller sends one `PATCH` carrying only the updatable fields at their current values
+  (`default_branch`, `description`), with no `custom_properties`. Every spec edit sends this one `PATCH`.
+- Then `Ready=False`, reason `SpecChangeOutsideCompareScope`, message `spec.custom_properties changed at generation 3;
+  spec.custom_properties is outside this kind's compareScope, so the change is never compared; revert it or widen
+  compareScope`. It held for 420 s with no change, `Synced` stayed `True`, and GitHub still held the original value.
+- `UpdateBodyComplete` stays `True` ("0 of 2 request-body paths were pruned from the last update"). It does not mention
+  `custom_properties`, because that field is not an update-body path.
+- Reverting the edit sends one more `PATCH` of the same two fields and `Ready` returned to `True` after 17 s.
+
+To change custom property values on an existing repository, use GitHub directly. A dedicated kind for repository custom
+property values is planned, tracked in [#201](https://github.com/krateo-blueprints/github-provider-kog/issues/201); it
+does not exist yet. See [Held Ready reasons](#held-ready-reasons-classified-terminal).
+
 ### Keeping a repository when its CR is deleted
 
 Annotate the CR:
@@ -885,7 +904,7 @@ descriptions above are from their source.
 
 | Reason | What triggers it for this chart's kinds | How to clear it | Measured |
 |---|---|---|---|
-| `SpecChangeOutsideCompareScope` | Editing, after creation, a field the controller does not compare: `Issue` `issue_field_values`; `PullRequest` `sort`/`direction` | Revert the edit (the CR returns to `Ready=True`) | `Issue` `issue_field_values`: yes (kind, 2026-12-06). `PullRequest` `sort`/`direction`: no, reported as `SpecChangeOutsideCompareScope` (measured on 1.8.2 only) |
+| `SpecChangeOutsideCompareScope` | Editing, after creation, a field the controller does not compare: `Issue` `issue_field_values`; `PullRequest` `sort`/`direction`; `Repository` `custom_properties` | Revert the edit (the CR returns to `Ready=True`) | `Issue` `issue_field_values`: yes (kind, 2026-12-06). `PullRequest` `sort`/`direction`: no, reported as `SpecChangeOutsideCompareScope` (measured on 1.8.2 only); `Repository` `custom_properties`: yes (kind, 1.11.0, 2026-12-07) |
 | `SpecChangeNoUpdateVerb` | Editing a spec field of `DeployKey` or `RepoDeployment` that the controller does not compare | Revert the edit | yes, `DeployKey` `spec.title` and `RepoDeployment` `spec.description`, 1.8.6 and 1.8.7 (kind, 2026-12-06) |
 | `CorrelationTokenMissing` | Not described here beyond the release's terminal semantics | Not measured | No |
 | `CreateRefusedPersistently` | Every create of the CR answered with a refusal (a `DeployKey` create answered 422) for one hour of wall-clock time (upstream's `DefaultCreateRefusalReportAfter`) | Per upstream, it clears when the vendor starts accepting the create, with no spec change; not measured here | yes, `DeployKey`, 1.8.7 (kind, 2026-12-06): reported 3721 s after Ready's `lastTransitionTime` (see below) |

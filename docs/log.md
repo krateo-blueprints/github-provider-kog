@@ -11,6 +11,25 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-07 — Repository custom_properties: create-only, measured on 1.11.0
+
+`Repository` `spec.custom_properties` comes from the create body (`POST /orgs/{org}/repos`) and is not in the update body
+(`PATCH /repos/{org}/{name}`); the CRD field is `type: object` with `x-kubernetes-preserve-unknown-fields: true`. Measured on
+oasgen-provider 1.11.0, chart 52208a0, kind with a fake GitHub serving the Repository asset's routes, `compareScope: updatable`
+(#202):
+
+| Step | Observed |
+| --- | --- |
+| Create with `custom_properties: {team: alpha}` | 1 POST carrying it; Ready=True; no PATCH after create |
+| Control: edit `description` | 1 PATCH `{"default_branch":"main","description":"edited description"}`; Ready back to True |
+| Edit `custom_properties` to `{team: beta}` | within about 1 s one PATCH of `default_branch` and `description` only (no `custom_properties`); then Ready=False, `SpecChangeOutsideCompareScope`, "spec.custom_properties changed at generation 3; spec.custom_properties is outside this kind's compareScope, so the change is never compared; revert it or widen compareScope"; held 420 s; Synced=True; GitHub still `{team: alpha}` |
+| `UpdateBodyComplete` in that state | True, "0 of 2 request-body paths were pruned from the last update"; no mention of `custom_properties` |
+| Revert to `{team: alpha}` | one more PATCH of the same two fields; Ready=True after 17 s |
+
+Decision: documentation only, no behaviour, template, asset key or schema change. Values take effect only at creation; to
+change them on an existing repository use GitHub directly, or wait for the planned kind tracked in #201 (not available).
+Docs: usage, "`custom_properties` is create-only".
+
 ## 2026-12-07 — PullRequest sort=long-running: vendor text vs measured behaviour
 
 GitHub's description of the `sort` parameter of `GET /repos/{owner}/{repo}/pulls` (github/rest-api-description commit
