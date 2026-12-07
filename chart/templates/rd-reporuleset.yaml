@@ -10,14 +10,18 @@ spec:
   resourceGroup: {{ .Values.resourceGroup }}
   resource:
     kind: RepoRuleset
-    # A ruleset has no natural key: GitHub allows two rulesets with the same `name` on the same
-    # repository, so only the server-assigned id identifies one. `id` is a property of the GET
-    # response schema and is what the item path is bound from.
+    # The identifier is `name`, which drives findby MATCHING only (the recovery route below): GitHub
+    # keeps a repository ruleset `name` unique per repository (measured live 2026-11-14, docs/log.md,
+    # #676). get/update/delete are still addressed by the server-assigned `id`, bound from status.id
+    # by the requestFieldMapping below, so a CR that has status.id observes via get exactly as before.
+    # Identifiers are not projected into the spec schema (name is already a create field), and they
+    # are appended to the status schema, which is why `name` is no longer listed in
+    # additionalStatusFields while `id`, which used to be the identifier, is.
     identifiers:
-      - id
-    additionalStatusFields:
-      - node_id
       - name
+    additionalStatusFields:
+      - id
+      - node_id
       - target
       - source_type
       - source
@@ -96,6 +100,48 @@ spec:
         requestFieldMapping:
           - inPath: ruleset_id
             inCustomResource: status.id
+      # RECOVERY ROUTE, not the normal observe. get/update/delete are addressed by status.id, which
+      # only the create response fills, so a create that succeeded at GitHub but whose status write
+      # was lost would re-enter create (oasgen-provider warns ObserveAddressedByCreatePopulatedStatus
+      # on exactly this). This findby is addressed by a SPEC field instead: a repository ruleset
+      # `name` is unique per repository (a duplicate create was refused, "Name must be unique";
+      # measured live 2026-11-14, docs/log.md, #676), so the ruleset is found again by `name` and
+      # its id is recovered into status.
+      #
+      # includes_parents=false is ESSENTIAL. The endpoint defaults to includes_parents=true, which
+      # also lists the org-level rulesets that apply to the repository; a `name` match could then
+      # adopt a ruleset the organization owns. The static `queries` entry is applied before
+      # auto-population, so it wins over any value and keeps the parameter out of the generated spec.
+      #
+      # Nothing is added to the CRD: the verb declares no query parameter in the asset (see
+      # assets/reporuleset.yaml), `includes_parents` is a static query, and page/per_page are set on
+      # the URL by the paginator, so the generated CRD stays identical. `targets` is not modelled
+      # (it would be a filter on a mutable property). The list items are ruleset SUMMARIES (no
+      # rules or conditions), which is enough to match on `name`; the get verb reads the full body.
+      - action: findby
+        method: GET
+        path: /repos/{owner}/{repo}/rulesets
+        identifiersMatchPolicy: AND
+        queries:
+          - name: includes_parents
+            value: "false"
+        # Walk EVERY page, so a repository with more than 100 rulesets is observed in full (a
+        # ruleset on page 2 would otherwise read as absent). pageNumber increments ?page and sets
+        # per_page; GitHub paginates with a Link header, which this strategy does not use. The end
+        # of the collection is the short-page rule (a page with fewer than pageSize items is the
+        # last). Running out of maxPages is Indeterminate, never "not found", so it cannot cause a
+        # duplicate create: 50 x 100 = 5000 rulesets before the walk gives up.
+        pagination:
+          type: pageNumber
+          pageNumber:
+            request:
+              pageIn: query
+              pagePath: page
+              startPage: 1
+              sizeIn: query
+              sizePath: per_page
+              pageSize: 100
+            maxPages: 50
       - action: update
         method: PUT
         path: /repos/{owner}/{repo}/rulesets/{ruleset_id}
