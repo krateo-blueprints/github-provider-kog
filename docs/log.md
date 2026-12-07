@@ -519,6 +519,28 @@ complete within 300 s. The one whose pull request existed is adopted, and its de
 The stuck CR's `CannotInitializeManagedResource` events are 979 bytes, none rejected and none
 truncated.
 
+## 2026-12-07 — docs: what a lost status write does per kind (oasgen-provider 1.10.0 warning)
+
+oasgen-provider 1.10.0 adds the generation warning `ObserveAddressedByCreatePopulatedStatus`.
+Main (3c07846) rendered with 1.9.0 and with 1.10.0: the CRDs are identical (64 of 64) and findings
+go from 7 to 22, all 15 new ones of this code. The full validation suite on kind passed with chart
+0.22.1. The warning concerns a create that succeeded at GitHub followed by a lost status write, which
+is not the `CreateOutcomeUnknown` window the per-release measurements cover (#194). Decisions:
+
+- `Repository` is a false positive, fixed upstream in 1.11.0 (oasgen-provider#1198).
+- `Autolink`, `RepoRuleset` and `Milestone` get a `findby` on a spec key, planned (drafts #195 to
+  #197) and waiting on oasgen-provider 1.12.0, whose per-verb match keys (#1201) avoid migrating
+  the immutable `identifiers`. Measured today: a closed milestone also blocks its title (422).
+- `DeploymentBranchPolicy` gets no lookup. Measured today on a throwaway repository, a branch and a
+  tag policy can share a name, and a repeated create returns the existing policy, so the warning
+  is a known false alarm.
+- `CodeSecurityConfig` is blocked on Link-header pagination (oasgen-provider#1200); a
+  first-page-only lookup was rejected on purpose.
+- `Issue`, `RepoDeployment` and a draft `Release` can duplicate; `DeployKey`, `OrgRuleset`,
+  `RunnerGroup` and `Team` are unmeasured.
+
+The usage guide now has a per-kind table.
+
 ## 2026-11-29 — oasgen-provider 1.1.0 checked against this chart
 
 Main passes all three layers on 1.1.0, and nothing differs from 1.0.1: the same 32 generated CRDs
