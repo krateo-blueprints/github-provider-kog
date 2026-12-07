@@ -167,7 +167,8 @@ spec:
         # theirs). `state=open` is a static `queries` entry, not an OAS parameter, so it never reaches
         # the spec either. The two exceptions are `sort` and `direction`, which the asset declares on
         # the list operation on purpose: they are optional spec fields that only REORDER the list, and
-        # the walk reads every page, so no value can hide the match. They are not excluded and have no
+        # the walk reads every page, so no value can hide the match. (GitHub documents `long-running`
+        # as a filter; a fresh PR was still listed with it on 2026-12-07, n=1, see #203.) They are not excluded and have no
         # default. `head` and `base` stay undeclared (they collide with the spec fields of the same
         # name and would act as filters).
         #

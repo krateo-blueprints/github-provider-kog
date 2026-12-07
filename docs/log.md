@@ -11,6 +11,29 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-07 — PullRequest sort=long-running: vendor text vs measured behaviour
+
+GitHub's description of the `sort` parameter of `GET /repos/{owner}/{repo}/pulls` (github/rest-api-description commit
+b92256c, `descriptions/api.github.com/api.github.com.json`) says: "`long-running` will sort by date created and will limit
+the results to pull requests that have been open for more than a month and have had activity within the past month." The
+chart text says `spec.sort` and `spec.direction` only reorder the findby list, so this was checked against the live API
+(throwaway private repo, deleted afterwards, 2026-12-07T21:44Z). One pull request was opened seconds before listing;
+`GET .../pulls?state=open&per_page=100` returned it for every row:
+
+| Request | Fresh PR listed |
+| --- | --- |
+| `sort=created` | yes |
+| `sort=updated` | yes |
+| `sort=popularity` | yes |
+| `sort=long-running` | yes |
+| `sort=long-running&direction=asc` | yes |
+| `sort=long-running&direction=desc` | yes |
+| no `sort` | yes |
+
+Limits: one pull request (n=1), and the "open for more than a month" half was not tested, so whether an old, inactive pull
+request is hidden by `long-running` is unmeasured. Decision (#203): the enum is unchanged and no behaviour changes; the asset,
+the RestDefinition comment and the usage docs now state the vendor text and the measurement.
+
 ## 2026-12-07 — 0.22.1: measured on oasgen-provider 1.9.0
 
 Chart 0.22.1 was released 2026-12-07 (tag on commit 53fc8b9; floor annotation unchanged, `>= 1.8.6`). Measured 2026-12-06/07 on kind

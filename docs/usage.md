@@ -740,7 +740,7 @@ spec:
     `desc`) are optional. They are sent on this list request through an explicit `requestFieldMapping`
     on the findby verb, which keeps them working on oasgen-provider 1.9.0, where same-named auto-fill stops. They only reorder it. The walk reads
     every page, so they cannot exclude a pull request. There is no default: leave them out and GitHub
-    applies its own order. They take effect only while the pull request is being found (on create or adopt). Changing them on an existing PullRequest has no effect. From oasgen-provider 1.8.1 it is reported as Ready=False with reason SpecChangeOutsideCompareScope, and reverting the change clears it. that state is classified as terminal ([Held Ready reasons](#held-ready-reasons-classified-terminal)).
+    applies its own order. GitHub's own text says `long-running` also limits the results to pull requests open for more than a month; a pull request opened seconds earlier was still listed with `sort=long-running` on 2026-12-07 (one probe; the older-than-a-month half was not tested, [#203](https://github.com/krateo-blueprints/github-provider-kog/issues/203)). They take effect only while the pull request is being found (on create or adopt). Changing them on an existing PullRequest has no effect. From oasgen-provider 1.8.1 it is reported as Ready=False with reason SpecChangeOutsideCompareScope, and reverting the change clears it. that state is classified as terminal ([Held Ready reasons](#held-ready-reasons-classified-terminal)).
   - Up to chart 0.14.0 the list included them, so a new CR for a pair that had an older
     closed or merged pull request adopted that old one. It reported Ready with the old
     number, and the pull request it was written for was never opened. A create that never
