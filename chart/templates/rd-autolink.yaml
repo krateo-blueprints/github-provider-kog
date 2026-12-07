@@ -10,14 +10,25 @@ spec:
   resourceGroup: {{ .Values.resourceGroup }}
   resource:
     kind: Autolink
-    # GitHub assigns the autolink id on create; owner/repo only scope it. `id` is a property of
-    # the GET response (schemas/Autolink), so status.id is populated on the first observe.
+    # `key_prefix` is the identifier: GitHub keeps it unique per repository (a duplicate create
+    # was refused when measured live, docs/log.md 2026-11-14, #676), and it is a SPEC field, so
+    # the findby below can match on it when status is empty. The server-assigned `id` used to be
+    # the identifier; every observe route was then addressed by status.id, which only the create
+    # response fills in, so a create that succeeded at GitHub with a lost status write could only
+    # be recovered by creating again (oasgen-provider 1.10.0 warns
+    # ObserveAddressedByCreatePopulatedStatus; krateo-blueprints/github-provider-kog#194).
+    # `id` stays in status as an additional status field and still addresses get and delete
+    # through the requestFieldMapping below, so the steady-state observe is unchanged.
+    # Identifiers are not added to the spec schema (they already are spec fields here); the only
+    # schema change is status.key_prefix, additive. key_prefix is immutable on GitHub (no update
+    # verb), so it is a safe match key.
     identifiers:
+      - key_prefix
+    # `id` is addressed by get/delete via status.id (see above). Nothing else worth surfacing:
+    # the response carries only id plus the three create-body fields (already on the spec) and a
+    # nullable updated_at, which assets/autolink.yaml deliberately does not declare.
+    additionalStatusFields:
       - id
-    # Nothing else worth surfacing: the response carries only id plus the three create-body
-    # fields (already on the spec) and a nullable updated_at, which assets/autolink.yaml
-    # deliberately does not declare.
-    additionalStatusFields: []
     # autolink_id is a path parameter on get/delete only. oasgen merges parameters from every verb
     # into the spec, but omits one that a mapping supplies, and the requestFieldMapping below
     # supplies this one, so it is not a spec field. The excludedSpecFields entry below is redundant
@@ -58,6 +69,18 @@ spec:
         requestFieldMapping:
           - inPath: autolink_id
             inCustomResource: status.id
+      # FINDBY — recovery route addressed by a SPEC field. Used while status.id is empty (first
+      # observe, or a status write lost after a successful create): lists the repository's
+      # autolinks and matches `key_prefix`, so the controller finds the autolink it already
+      # created instead of creating again. GitHub answers the list with ALL autolinks in one
+      # response (the OAS declares no page/per_page parameter), so there is no `pagination`
+      # block and no query parameter that could become a spec field: the operation's only
+      # parameters are owner and repo, already spec fields, so the generated spec is unchanged
+      # and excludedSpecFields needs no new entry. Case: key_prefix is compared exactly; an
+      # autolink GitHub already holds under another case is not matched.
+      - action: findby
+        method: GET
+        path: /repos/{owner}/{repo}/autolinks
       - action: delete
         method: DELETE
         path: /repos/{owner}/{repo}/autolinks/{autolink_id}

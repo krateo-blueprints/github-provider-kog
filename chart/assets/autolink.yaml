@@ -13,6 +13,24 @@ paths:
   # item; an autolink is immutable and changing one means delete + recreate. That shapes
   # compareScope in rd-autolink.yaml, see the reasoning there.
   "/repos/{owner}/{repo}/autolinks":
+    # The list operation backs the findby verb in rd-autolink.yaml: it is how a CR whose
+    # status.id was lost is matched to its autolink by key_prefix. GitHub declares no query
+    # parameters on it (no pagination: the whole list comes back), so it adds nothing to the spec.
+    get:
+      summary: Get all autolinks of a repository
+      operationId: repos/list-autolinks
+      parameters:
+        - $ref: '#/components/parameters/owner'
+        - $ref: '#/components/parameters/repo'
+      responses:
+        '200':
+          description: Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Autolink'
     post:
       summary: Create an autolink reference for a repository
       operationId: repos/create-autolink
