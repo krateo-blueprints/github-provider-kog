@@ -11,6 +11,17 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-07 — 0.22.1: measured on oasgen-provider 1.9.0
+
+Chart 0.22.1 was released 2026-12-07 (tag on commit 53fc8b9; floor annotation unchanged, `>= 1.8.6`). Measured 2026-12-06/07 on kind
+with a fake GitHub, oasgen-provider 1.9.0: validation chain 6 of 6 layers (render diff against 1.8.7 empty, strict admission
+32 of 32, install with 32 RestDefinitions Ready, controller layers), findby test 36 of 36. Chart 0.22.0 and earlier on 1.9.0
+send the PullRequest findby list request without `sort` and `direction` (`page=1&per_page=100&state=open`) and warn
+`findby query parameter "sort" has no explicit mapping` (same for `"direction"`), on that RestDefinition only. 0.22.1 sends both
+(`direction=asc&page=1&per_page=100&sort=created&state=open`), has no warning, and generates identical CRDs (64). On 1.8.6 and
+1.8.7 the two chart versions behave the same. Upgrade the chart to 0.22.1 or later before, or together with, oasgen-provider 1.9.0:
+[oasgen-provider 1.9.0 needs chart 0.22.1 or later](upgrading.md#oasgen-provider-190-needs-chart-0221-or-later).
+
 ## 2026-12-06 — PullRequest: explicit findby mapping for sort/direction; CreateRefusedPersistently measured
 
 Chart: the PullRequest findby verb now carries `requestFieldMapping` (`inQuery: sort` from `spec.sort`, `inQuery: direction`
