@@ -73,7 +73,8 @@ the restoration path are in the [log](./log.md) and in
 Its manual dispatch takes an optional `announce` choice (`auto` default, `true`, `false`): `auto`
 announces to Slack and the feed only when the run creates the release, so a re-run on an existing
 tag never announces; `true` announces regardless (to re-generate a release whose first notes fell
-back); sinks post only when notes were generated. The release itself stays published either way.
+back); sinks post only when notes were generated. When generation falls back to the factual body the
+run now ends red, while the release itself stays published.
 
 ### Announcements are feed-only
 
@@ -85,8 +86,9 @@ not a failure. The step "Send to the cross-org feed" is the announcement (run 47
 
 When notes could not be generated, the release body shows a placeholder in either spelling: the HTML
 marker `<!-- krateo-release-notes:fallback -->`, or (older workflow versions) only the sentence
-"Generated notes are unavailable for this release.". At the 3.8.1 pin a fallback concludes the run
-as success with a warning, not red. Re-generate with
+"Generated notes are unavailable for this release.". Older workflow versions concluded a fallback as
+success, so its only trace was the body (0.18.0-0.20.0 runs); from 0.21.0 a fallback ends the run red
+(runs 47574155104, 47579172225, 47631234146, 47763021786). Re-generate with
 `gh workflow run release-notes.yaml -f tag=<tag> -f announce=<auto|true|false>`; `announce=auto`
 never announces a re-run.
 
