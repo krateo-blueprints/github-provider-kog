@@ -1,0 +1,69 @@
+name: oasgen-validate
+
+# Validates one oasgen-provider release against this chart on a real (kind) cluster, with a fake GitHub.
+# Run it for every new oasgen-provider release:
+#
+#   gh workflow run oasgen-validate.yaml -f oasgen_version=X.Y.Z
+#
+# Four independent layers, one kind cluster each (hack/oasgen-validate/<layer>/run.sh; docs/oasgen-validation.md).
+# No real GitHub and no credential are involved: every layer points githubBaseUrl at a fake served from the cluster
+# and uses the literal dummy-not-a-credential. On a pull request the layers run at 1.11.0, the known-good baseline,
+# so a change to a harness is checked against a release that is known to pass.
+on:
+  workflow_dispatch:
+    inputs:
+      oasgen_version:
+        description: oasgen-provider release to validate (X.Y.Z or X.Y.Z-rc.N, no leading v)
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - hack/oasgen-validate/**
+      - .github/workflows/oasgen-validate.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: validate (${{ matrix.layer }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        layer: [f901, unans1019, rcverbs, ifv]
+    env:
+      OASGEN_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.oasgen_version || '1.11.0' }}
+    steps:
+      - name: Check the oasgen-provider version
+        shell: bash
+        run: |
+          [[ "$OASGEN_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "bad oasgen_version '$OASGEN_VERSION'" >&2; exit 2; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # the generated CRDs target Kubernetes >= 1.36
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          node_image: kindest/node:v1.36.4
+          cluster_name: ${{ matrix.layer }}
+      - name: Run ${{ matrix.layer }} against oasgen-provider ${{ env.OASGEN_VERSION }}
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/${{ matrix.layer }}"
+          mkdir -p "$out"
+          hack/oasgen-validate/${{ matrix.layer }}/run.sh "$OASGEN_VERSION" \
+            --context "kind-${{ matrix.layer }}" --root "$GITHUB_WORKSPACE" --out "$out" 2>&1 | tee "$out/run.log"
+      - name: Result
+        if: always()
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/${{ matrix.layer }}/run.log"
+          { echo "### ${{ matrix.layer }} on oasgen-provider $OASGEN_VERSION"; echo; \
+            echo "    $(grep '^RESULT: ' "$log" | tail -n 1 || true)"; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: oasgen-validate-${{ matrix.layer }}-${{ env.OASGEN_VERSION }}
+          path: ${{ runner.temp }}/${{ matrix.layer }}
+          if-no-files-found: warn
+          retention-days: 14

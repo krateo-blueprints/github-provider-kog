@@ -91,6 +91,7 @@ covered.
   all restored.
 - [examples](./examples.md) — the runnable examples under `examples/`.
 - [release](./release.md) — how a release ships (one tag → both charts on GHCR and in the helm index).
+- [oasgen-validation](./oasgen-validation.md) — validating an oasgen-provider release against this chart (the `oasgen-validate` workflow: four kind-cluster layers, a fake GitHub, a RESULT line each).
 - [log](./log.md) — curated history.
 - [llms.txt](./llms.txt) — the file-by-file index of this bundle.
 
