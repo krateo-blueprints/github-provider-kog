@@ -58,7 +58,7 @@ $ gh workflow run release-oci.yaml --ref <branch> -f chart_version=X.Y.Z
 Use a version that is not yet published, or the version guard reports it as already published.
 Rehearse every change to `release-oci.yaml` this way before merging it.
 
-That is the whole release. `github-provider-kog` renders 32 ConfigMaps + 32 RestDefinitions
+That is the whole release. `github-provider-kog` renders 33 ConfigMaps + 33 RestDefinitions
 and `github-provider-kog-config` renders two Configurations. Neither has a Deployment, a
 Service or an image reference. A tag publishes both at the same version, even when only one
 changed. The companion plugin, its image and

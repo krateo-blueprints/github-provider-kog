@@ -1206,6 +1206,43 @@ exceptions:
   fields:
   - conditions.ref_name.exclude
   reason: As the OrgRuleset POST entry above. chart/assets/orgruleset.yaml
+- row: new
+  category: C
+  kind: RepoCustomPropertyValue
+  method: PATCH
+  path: /repos/{owner}/{repo}/properties/values
+  deviation: dropped
+  fields:
+  - properties
+  reason: GitHub's body is a list of items, each holding a property_name and a value. The kind models ONE property of one
+    repository (one CR per property, so two CRs never share a PATCH body) and the RestDefinition's requestTransform
+    wraps the flat spec into the list on create, update and delete. chart/assets/repocustompropertyvalue.yaml,
+    rd-repocustompropertyvalue.yaml
+- row: new
+  category: C
+  kind: RepoCustomPropertyValue
+  method: PATCH
+  path: /repos/{owner}/{repo}/properties/values
+  deviation: added
+  fields:
+  - property_name
+  - value
+  - values
+  reason: The list item's fields, flattened onto the spec (see the `properties` entry above). GitHub's `value` is a
+    string or an array of strings; the kind splits it into `value` (string, string/single_select/true_false
+    properties) and `values` (array with uniqueItems, multi_select properties), exactly one of them set by a CEL
+    rule, so the CRD is typed and oasgen compares `values` as a set (GitHub returns multi_select values sorted).
+    The requestTransform sends whichever is set as GitHub's `value`. chart/assets/repocustompropertyvalue.yaml
+- row: new
+  category: C
+  kind: RepoCustomPropertyValue
+  method: PATCH
+  path: /repos/{owner}/{repo}/properties/values
+  deviation: required-added
+  fields:
+  - property_name
+  reason: GitHub requires property_name inside each list item; here it is the identifier of the CR and is required on
+    the flat body. chart/assets/repocustompropertyvalue.yaml
 defaults:
 - kind: Autolink
   method: POST

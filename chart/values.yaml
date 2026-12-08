@@ -14,7 +14,7 @@
 # <Kind>Configuration auth kind for it.
 resourceGroup: github.krateo.io
 
-# Which kinds to render, by Kind name. Empty renders all 32. Each RestDefinition runs one
+# Which kinds to render, by Kind name. Empty renders all 33. Each RestDefinition runs one
 # rest-dynamic-controller pod, whether or not a CR of its kind exists, so this is what sets the
 # provider's pod count. A child Krateo that only publishes through the builders needs:
 #   kinds: [Repository, PullRequest]

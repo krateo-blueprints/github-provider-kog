@@ -3,7 +3,7 @@ name: github-provider-kog
 description: >-
   Krateo KOG provider (oasgen-provider >= 1.8.6) exposing GitHub's platform-engineering
   API — repositories, teams, memberships, webhooks, environments, rulesets, Actions
-  variables, branch protection, git references, file contents and more — as 32 github.krateo.io
+  variables, branch protection, git references, file contents and more — as 33 github.krateo.io
   Kubernetes kinds. Every kind is native: the chart ships only RestDefinitions + trimmed OpenAPI specs,
   with no controller image and no proxy plugin.
 type: application

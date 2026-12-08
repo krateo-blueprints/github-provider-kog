@@ -1,7 +1,7 @@
 ---
 type: Usage
 title: github-provider-kog — usage
-description: How to run the provider — install it as a Krateo component, provision the GitHub token Secret and one Configuration CR per kind (all 32 may share a single name), create the destination repository with Repository, drive the other 31 kinds group by group (access, repository configuration, CI/CD, work tracking, governance), and verify the generated CRDs and controllers. The chart ships no runtime component of its own.
+description: How to run the provider — install it as a Krateo component, provision the GitHub token Secret and one Configuration CR per kind (all 33 may share a single name), create the destination repository with Repository, drive the other 32 kinds group by group (access, repository configuration, CI/CD, work tracking, governance), and verify the generated CRDs and controllers. The chart ships no runtime component of its own.
 resource: oci://ghcr.io/krateo-blueprints/charts/github-provider-kog
 tags: [krateo, install, oasgen-provider, github]
 timestamp: 2026-09-09T00:00:00Z
@@ -20,11 +20,11 @@ Before that the floor was 0.52.0, which adds `RestDefinition.spec.serverURL`, wh
 (below it the field would be dropped silently and requests would reach api.github.com). Before
 that the floor was 0.38.0, where the `GitRef` pattern admission guard reaches the generated CRD. `GitRef`'s
 create resolves its base sha with `dependentLookups`, a primitive that landed in 0.36.0.
-25 of the 32 kinds also set `compareScope: updatable`, a value
+26 of 33 kinds also set `compareScope: updatable`, a value
 `RestDefinition` CRDs below 0.23.0 reject on apply so their kinds never appear — the
 earlier floor, now subsumed by 1.8.6.
 
-Nothing else is required. The chart renders 32 ConfigMaps and 32 RestDefinitions and
+Nothing else is required. The chart renders 33 ConfigMaps and 33 RestDefinitions and
 nothing more: there is no Deployment, no Service and no image of its own to pull. Every
 verb of every kind is a native call to `api.github.com`, made by the
 rest-dynamic-controller oasgen-provider generates.
@@ -72,7 +72,7 @@ A classic token needs `repo`; a fine-grained token needs the organization permis
 token scoped for one repository's settings drives those kinds and fails on `Repository`
 alone.
 
-The 32 kinds spread the same way: a single PAT can drive the whole chart, but the rights
+The 33 kinds spread the same way: a single PAT can drive the whole chart, but the rights
 it needs grow with the groups you actually use.
 
 | kinds | what the token must be allowed to do | classic scope |
@@ -104,14 +104,14 @@ session (keycloak-provider-kog), running this chart's `PullRequest` kind with a 
 scoped to a single repository.
 
 Then one Configuration per kind. They may all share a name — the kind is implied by the
-resource that references it — which is why `chart/samples/configurations.yaml` ships 31
-of the 32 under the same `github-blueprints-config` — all but `UserRepository`, whose
+resource that references it — which is why `chart/samples/configurations.yaml` ships 32
+of the 33 under the same `github-blueprints-config` — all but `UserRepository`, whose
 repositories are created in the token's own account, so it gets its own Configuration
 carrying the intended user's token:
 
 ```yaml
 apiVersion: github.krateo.io/v1alpha1
-kind: RepositoryConfiguration    # one of 32: TeamConfiguration, RepoRulesetConfiguration,
+kind: RepositoryConfiguration    # one of 33: TeamConfiguration, RepoRulesetConfiguration,
                                  # LabelConfiguration, EnvironmentConfiguration,
                                  # CustomPropertyConfiguration, …
 metadata:
@@ -142,7 +142,7 @@ is created and stored by an operator, never handled by the browser or snowplow.
 ## Create the destination repository
 
 `Repository` creates the repo every other repository-scoped kind then configures, so it
-comes **first**. Like all 32 kinds it is fully native: create (`POST /orgs/{org}/repos`)
+comes **first**. Like all 33 kinds it is fully native: create (`POST /orgs/{org}/repos`)
 and get/update (`GET`/`PATCH /repos/{org}/{name}`) go straight to
 `api.github.com`. See `chart/samples/test-repository.yaml`:
 
@@ -223,9 +223,10 @@ Measured on oasgen-provider 1.11.0 (kind, fake GitHub, 2026-12-07), editing it o
   `custom_properties`, because that field is not an update-body path.
 - Reverting the edit sends one more `PATCH` of the same two fields and `Ready` returned to `True` after 17 s.
 
-To change custom property values on an existing repository, use GitHub directly. A dedicated kind for repository custom
-property values is planned, tracked in [#201](https://github.com/krateo-blueprints/github-provider-kog/issues/201); it
-does not exist yet. See [Held Ready reasons](#held-ready-reasons-classified-terminal).
+To set or change custom property values on an existing repository, use the `RepoCustomPropertyValue` kind (one CR per
+property per repository, see [RepoCustomPropertyValue](#repocustompropertyvalue--one-property-of-one-repository)); leave
+`spec.custom_properties` for the values a repository should have from its creation. See
+[Held Ready reasons](#held-ready-reasons-classified-terminal).
 
 ### Keeping a repository when its CR is deleted
 
@@ -329,11 +330,11 @@ and lifts `sha`/`html_url` to the root with `responseTransform`s, and drops a st
 on create with `requestTransform: del(.sha)` — the `status.sha` the update and delete
 bodies need is auto-populated, so no pre-call read is required.
 
-What is left in the chart is 32 native kinds and no runtime component at all.
+What is left in the chart is 33 native kinds and no runtime component at all.
 
-## The other 31 kinds
+## The other 32 kinds
 
-`Repository` creates the destination; the other 31 kinds cover the rest of a repository's
+`Repository` creates the destination; the other 32 kinds cover the rest of a repository's
 and an organization's configuration. They share a shape — reference a
 `<Kind>Configuration`, name the target with GitHub's own path parameters (`owner`/`repo`,
 or `org`), set the fields, apply — and every verb of every one of them is native
@@ -830,6 +831,7 @@ spec:
 | kind | what it manages | apply after |
 |---|---|---|
 | `CustomProperty` | an org custom-property definition | — |
+| `RepoCustomPropertyValue` | one org custom property on one repository | `Repository`, `CustomProperty` |
 | `CodeSecurityConfig` | an org code-security baseline | — |
 | `AutomatedSecurityFixes` | Dependabot security updates on a repository | `Repository` |
 
@@ -878,6 +880,84 @@ spec:
   the feature is off and `204` with no body when it is on, so no response exists for a
   status schema to be derived from. `AutomatedSecurityFixes` is covered precisely because
   its `GET` does return a body (`enabled`, `paused`) ([overview](./overview.md)).
+
+#### `RepoCustomPropertyValue` — one property of one repository
+
+A `CustomProperty` defines a property for the organization; a `RepoCustomPropertyValue` sets that property on one
+repository. **One CR per property per repository** (spec `owner`, `repo`, `property_name`). Apply it **after** the
+`Repository` it names and after the `CustomProperty` that defines the property.
+
+```yaml
+apiVersion: github.krateo.io/v2022-11-28
+kind: RepoCustomPropertyValue
+metadata:
+  name: test-demo-service-tier
+  namespace: krateo-system
+spec:
+  configurationRef:
+    name: github-blueprints-config
+  owner: krateo-blueprints
+  repo: demo-destination
+  property_name: service-tier
+  value: tier-1          # a string; for a multi_select property use `values: [a, b]` instead
+```
+
+Set **exactly one** of `value` and `values`; the CRD refuses both together and neither
+(`set exactly one of value (a string) or values (a list of strings)`, enforced at admission from oasgen-provider 1.8.4).
+
+| GitHub property type | field | notes |
+|---|---|---|
+| `string`, `single_select`, `true_false` | `value` (string) | a `true_false` value is the string `"true"` or `"false"` |
+| `multi_select` | `values` (list of strings) | `uniqueItems`: the API server refuses a duplicate, as GitHub does |
+
+How it behaves, measured against GitHub on 2026-12-08 (a scratch test org, one throwaway private repository, deleted afterwards)
+and on oasgen-provider 1.11.0 (kind, fake GitHub):
+
+- **Create and update are one `PATCH`** of `/repos/{owner}/{repo}/properties/values`, and GitHub merges: the properties a
+  request does not list are left untouched, so two CRs for two properties of one repository do not interfere. A
+  `requestTransform` wraps the flat spec into GitHub's `{properties: [{property_name, value}]}`.
+- **Property names are case-insensitive at GitHub.** A write maps the name to the schema's spelling and the listing returns
+  that spelling, so a CR may write `property_name` in any case; the kind matches it with `identifierComparison: caseFold`
+  and adopts the existing value without a write. Owner and repository names are case-insensitive too.
+- **Order in `values` does not matter.** GitHub returns `multi_select` values sorted, and oasgen compares `values` as a set
+  (`uniqueItems: true`), so an unsorted `values: [z, x, y]` is sent once and then left alone (0 further `PATCH`es in 360 s).
+- **Unset properties are omitted** from GitHub's listing (not listed as `null`), which is how the controller sees a value
+  as absent. The listing is one unpaged array: 12 of 12 values came back in one response, with no `Link` header.
+- **Delete unsets the value.** Deleting the CR sends the same `PATCH` with `value: null` (GitHub answers 204, also when the
+  value is already unset), and the CR is gone within seconds. Other properties are untouched. The organization's
+  definition is not touched: that is the `CustomProperty` CR. To keep the value on GitHub, annotate the CR with
+  `krateo.io/deletion-policy: orphan` before deleting it (see
+  [Keeping a repository when its CR is deleted](#keeping-a-repository-when-its-cr-is-deleted) for how the annotation works).
+- **An archived repository accepts writes** (204), so a CR for an archived repository converges like any other. A repository
+  that does not exist answers 404.
+- **Two CRs for the same repository and property are a user error.** Both report `Ready=True` while the value
+  flips between them; nothing in the CRs shows the conflict.
+
+GitHub's refusals, quoted from the live probes (all HTTP 422; the controller keeps retrying and the CR is not Ready until the
+spec is fixed):
+
+| Cause | GitHub's message |
+|---|---|
+| a property the organization has not defined | `Unexpected property '<name>'` |
+| a value outside a `single_select` or `true_false` property's allowed values | `Value '<value>' is not allowed for property <name>` |
+| a value that does not match a string property's regular expression | `must match regular expression <regex>` |
+| a duplicate inside `values` | `values must be distinct` |
+| a list sent to a single-valued property | `values must be strings` |
+| a string sent to a `multi_select` property | `value must be a list of strings` |
+
+**Delete the value CRs before their `CustomProperty`.** When an organization property definition is deleted, GitHub drops
+its value from every repository, and a later `PATCH` for that property (which is what deleting a value CR sends) is refused
+with 422 `Unexpected property`. The kind declares `absenceIsAuthoritative` (`lookupIsComplete`: GitHub lists every value in
+one call; `matchFieldsAreImmutable`: `property_name` is the identifier), but in released oasgen-provider that block is read
+only on the create-recovery path: delete verification queries a `get` verb only, and this kind cannot have one. Until the
+oasgen-provider release that carries
+[oasgen-provider#1236](https://github.com/krateo-platformops/oasgen-provider/issues/1236) (delete verification falls back to
+`findby`), a value CR deleted after its `CustomProperty` therefore hangs on that 422 and keeps retrying. Re-creating the
+`CustomProperty` releases it (measured: the CR was released 60 s after the schema was back). The block is declared now so
+that the fix takes effect with no chart change.
+
+Not measured: a property whose `values_editable_by` is `org_actors` written with a repository-only token, and a `required`
+property (which applies to every repository of the organization).
 
 ## Held Ready reasons (classified terminal)
 
@@ -946,7 +1026,7 @@ Revert the edit to clear `SpecChangeOutsideCompareScope` / `SpecChangeNoUpdateVe
 
 ```console
 $ # oasgen should generate a CRD per kind, plus a <Kind>Configuration CRD for each
-$ kubectl get crd | grep -c github.krateo.io     # 64 = 32 kinds + 32 Configurations
+$ kubectl get crd | grep -c github.krateo.io     # 66 = 33 kinds + 33 Configurations
 $ kubectl get restdefinitions.ogen.krateo.io -n krateo-system
 $ # and a rest-dynamic-controller Deployment per kind it has reconciled
 $ kubectl get deploy -n krateo-system \
@@ -954,7 +1034,7 @@ $ kubectl get deploy -n krateo-system \
 ```
 
 Every Deployment that shows up there was generated by oasgen-provider, because the chart
-ships none of its own: the release renders 32 ConfigMaps and 32 RestDefinitions and
+ships none of its own: the release renders 33 ConfigMaps and 33 RestDefinitions and
 nothing else.
 
 Four RestDefinitions carry `SchemaWarnings` Warning events (and `status.schemaWarnings`) on
@@ -1305,7 +1385,7 @@ it is released within 10 s with the event, as for a readable credential.
 To trace what a kind's controller does against GitHub, set the opt-in
 `krateo.io/connector-verbose: "true"` annotation on a single CR and read that kind's own
 controller's logs. There is one log to check per kind and no second place to look: with all
-32 kinds native, nothing sits in front of them. The annotation works only on the CR being
+33 kinds native, nothing sits in front of them. The annotation works only on the CR being
 reconciled: the controller reads it from that object, so setting it on a RestDefinition does
 nothing (oasgen-provider#552).
 

@@ -36,6 +36,7 @@
           "PullRequest",
           "Release",
           "RepoContent",
+          "RepoCustomPropertyValue",
           "RepoDeployment",
           "RepoRuleset",
           "RepoWebhook",
@@ -48,7 +49,7 @@
           "Workflow"
         ]
       },
-      "description": "Which kinds to render, by Kind name. Empty renders all 32. Each listed kind runs one controller pod, so a child that only publishes through the builders sets [Repository, PullRequest]."
+      "description": "Which kinds to render, by Kind name. Empty renders all 33. Each listed kind runs one controller pod, so a child that only publishes through the builders sets [Repository, PullRequest]."
     },
     "githubBaseUrl": {
       "type": "string",

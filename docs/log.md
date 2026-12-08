@@ -11,6 +11,37 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-08 — RepoCustomPropertyValue: the 33rd kind (#201)
+
+A kind for the value of one organization custom property on one repository (`PATCH`/`GET /repos/{owner}/{repo}/properties/values`).
+`Repository.spec.custom_properties` stays create-only (previous entry); this kind covers changing values afterwards.
+
+Design, decided by the owner and measured before it was written:
+
+- **One CR per property per repository** (`owner`, `repo`, `property_name`). GitHub merges a `PATCH` (properties not listed are
+  untouched), so CRs for different properties do not interfere. GitHub's list body is built by a `requestTransform`.
+- **`value` or `values`, exactly one.** GitHub's `value` is a string or an array. The asset splits it: `value` (string, for string,
+  single_select and true_false properties) and `values` (array, `uniqueItems: true`, for multi_select), with the CEL rule
+  `has(self.value) != has(self.values)`. GitHub returns multi_select values sorted; `uniqueItems` makes oasgen compare them as
+  a set, so the order in the CR does not matter.
+- **Delete unsets**: the same `PATCH` with `value: null` (idempotent at GitHub). `krateo.io/deletion-policy: orphan` keeps the value.
+- **Observe** is a findby over the unpaged `GET` array by `property_name`, with `identifierComparison: caseFold` (property names are
+  case-insensitive at GitHub) and a `responseTransform` that reshapes an array item into `values`. GitHub omits unset properties,
+  so `notFoundBody` is a guard.
+- **`absenceIsAuthoritative` is declared** (`lookupIsComplete`, `matchFieldsAreImmutable`; assertions measured true). In released
+  oasgen-provider it affects create recovery only; delete verification gains it with
+  [oasgen-provider#1236](https://github.com/krateo-platformops/oasgen-provider/issues/1236) (not released). Until then, delete the
+  value CRs before their `CustomProperty`; a delete that hangs on 422 `Unexpected property` is released by re-creating it.
+- `compareScope: updatable`, `additionalStatusFields: []`, no `default` anywhere in the asset.
+
+Measured: live against GitHub in a scratch test org (2026-12-08, one throwaway private repository, deleted afterwards) for the
+messages and behaviours listed in usage ("RepoCustomPropertyValue"); fake-vendor run on oasgen-provider 1.11.0, 51 of 51
+expectations (CRD shape, order, case, delete, token scan). Checks added: `hack/oas-adherence-exceptions.yaml` (3 entries, all
+category C), `hack/cel-rule-examples.yaml` (4 examples).
+
+Chart `version` is the release tag, so no version moves here. `krateo.io/requires-oasgen-provider` is unchanged (`>= 1.8.6`):
+the check of the new RestDefinition at the declared floor (`hack/floor-admit.sh`) is pending.
+
 ## 2026-12-07 — Repository custom_properties: create-only, measured on 1.11.0
 
 `Repository` `spec.custom_properties` comes from the create body (`POST /orgs/{org}/repos`) and is not in the update body

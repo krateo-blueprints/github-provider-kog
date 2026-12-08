@@ -1,7 +1,7 @@
 ---
 type: ExampleIndex
 title: github-provider-kog — examples
-description: Index of the runnable examples — the Repository CR that creates the destination repository every repository-scoped sample configures, and the sample CR for each of the 32 kinds under chart/samples/, grouped by area with the order each group must be applied in.
+description: Index of the runnable examples — the Repository CR that creates the destination repository every repository-scoped sample configures, and the sample CR for each of the 33 kinds under chart/samples/, grouped by area with the order each group must be applied in.
 resource: oci://ghcr.io/krateo-blueprints/charts/github-provider-kog
 tags: [examples, github, samples]
 timestamp: 2026-09-09T00:00:00Z
@@ -50,7 +50,7 @@ bringing it back natively took is recorded in [design-gitref](./design-gitref.md
 ## The sample CRs, by group
 
 The chart ships one sample per kind — `chart/samples/test-<kind>.yaml`, lower-cased —
-covering the other 31 kinds as well. Each carries its gotchas in a
+covering the other 32 kinds as well. Each carries its gotchas in a
 header comment, and every one of them
 names the `krateo-blueprints` org and a `demo-destination` repository. Edit those first
 and work in a **scratch org**: several kinds delete the real thing when their CR is
@@ -74,7 +74,7 @@ allowed to do does differ by group — the per-group rights table is in
 [usage](./usage.md), which also works each group's fields and gotchas through.
 
 ```console
-$ kubectl apply -f chart/samples/configurations.yaml    # all 32; 31 share one name (UserRepository has its own)
+$ kubectl apply -f chart/samples/configurations.yaml    # all 33; 32 share one name (UserRepository has its own)
 ```
 
 ### Access
@@ -192,13 +192,14 @@ GitHub has no update endpoint for one.
 | sample | what it creates |
 |---|---|
 | `test-customproperty.yaml` | the org-wide `service-tier` property, required on every repository |
+| `test-repocustompropertyvalue.yaml` | `service-tier: tier-1` on `demo-destination` (apply after `test-customproperty.yaml`) |
 | `test-codesecurityconfig.yaml` | the `krateo-baseline` code-security configuration |
 | `test-automatedsecurityfixes.yaml` | Dependabot security updates on `demo-destination` |
 
-The first two are org-scoped and need the same admin rights as the access group;
-`test-automatedsecurityfixes.yaml` is per repository. Two carry consequences worth
+`test-customproperty.yaml` and `test-codesecurityconfig.yaml` are org-scoped and need the same admin rights as the access group;
+`test-repocustompropertyvalue.yaml` and `test-automatedsecurityfixes.yaml` are per repository. Two carry consequences worth
 reading before applying: deleting the `CustomProperty` CR removes the definition **and
-the values set on every repository in the org**, and `test-codesecurityconfig.yaml`
+the values set on every repository in the org**, deleting a `RepoCustomPropertyValue` CR unsets that one value on its repository, and `test-codesecurityconfig.yaml`
 enables GitHub Advanced Security features — without GHAS licences, set
 `advanced_security: disabled` and leave the GHAS-gated toggles at `not_set`, or the
 configuration will not round-trip and the controller will `PATCH` it on every reconcile.

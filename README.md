@@ -4,7 +4,7 @@
 
 A Krateo **KOG** (Krateo OpenAPI Generation) provider, built on
 [`oasgen-provider`](https://github.com/krateo-platformops/oasgen-provider) **≥ 1.8.6**,
-that exposes 32 GitHub REST resources as Kubernetes kinds under the `github.krateo.io`
+that exposes 33 GitHub REST resources as Kubernetes kinds under the `github.krateo.io`
 group. Each kind is listed by its create endpoint; get/update/delete sit on the matching
 item path.
 
@@ -66,6 +66,7 @@ item path.
 | Kind | GitHub API | Purpose |
 |------|-----------|---------|
 | `CustomProperty` | `PUT /orgs/{org}/properties/schema/{property_name}` | define an org custom property |
+| `RepoCustomPropertyValue` | `PATCH /repos/{owner}/{repo}/properties/values` | set one org custom property on one repository |
 | `CodeSecurityConfig` | `POST /orgs/{org}/code-security/configurations` | an org code-security configuration |
 | `AutomatedSecurityFixes` | `PUT /repos/{owner}/{repo}/automated-security-fixes` | the Dependabot security-updates toggle for one repo |
 
@@ -110,11 +111,11 @@ OAS defaults `auto_init` to `true` deliberately: a repository created with `auto
 false` has no commit and therefore no default branch, so nothing can branch from it or
 commit against it until someone pushes by hand.
 
-The chart ships 32 `RestDefinition`s + the trimmed OpenAPI spec each references (as a
+The chart ships 33 `RestDefinition`s + the trimmed OpenAPI spec each references (as a
 `ConfigMap`), and nothing else — **no runtime component of its own**: no Deployment, no
 Service, no image, no proxy. `oasgen-provider` watches the RestDefinitions, generates the
 CRDs under `github.krateo.io`, and auto-deploys a `rest-dynamic-controller` per kind. All
-32 kinds are **native**: every one of their verbs goes straight to GitHub. See
+33 kinds are **native**: every one of their verbs goes straight to GitHub. See
 [docs/overview.md](docs/overview.md).
 
 ## Install
@@ -124,7 +125,7 @@ Prerequisite: a Krateo cluster with `oasgen-provider` **≥ 1.8.6** — it provi
 which `githubBaseUrl` (GitHub Enterprise) sets. On an older oasgen that field would be dropped
 silently and requests would go to api.github.com. 0.38.0 is where the `GitRef` pattern admission
 guard reaches the CRD, a floor now subsumed. `GitRef`'s base-sha `dependentLookups` landed in 0.36.0; 0.23.0 is where
-`compareScope: updatable` arrives, which 25 of the 32 kinds declare — floors now subsumed
+`compareScope: updatable` arrives, which 26 of 33 kinds declare — floors now subsumed
 by 0.76.0.
 
 Per the Krateo "everything is a Composition" rule, this chart is installed as a
@@ -139,7 +140,7 @@ $ helm upgrade --install github-provider-kog ./chart --namespace krateo-system
 
 ## Configure
 
-The chart surface is two values: `kinds`, which picks the kinds to render (default all 32, each one a controller pod), and `resourceGroup` (default `github.krateo.io`) — the API
+The chart surface is two values: `kinds`, which picks the kinds to render (default all 33, each one a controller pod), and `resourceGroup` (default `github.krateo.io`) — the API
 group the generated CRDs land under. Everything else is fixed mapping in `chart/assets/`
 and `chart/templates/`.
 
@@ -151,10 +152,10 @@ Configuration per kind pointing at it:
 ```console
 $ kubectl create secret generic gh-token -n krateo-system \
     --from-literal=token=<YOUR_GITHUB_PAT>
-$ kubectl apply -f chart/samples/configurations.yaml   # all 32 <Kind>Configuration CRs
+$ kubectl apply -f chart/samples/configurations.yaml   # all 33 <Kind>Configuration CRs
 ```
 
-One PAT can drive the whole chart: all 32 Configurations may share a single name
+One PAT can drive the whole chart: all 33 Configurations may share a single name
 (`github-blueprints-config`), since the kind is implied by the resource that references
 it. What the PAT must be *allowed* to do differs by kind, though — `Repository` needs
 repository creation in the org (classic `repo`; fine-grained org **Administration: read &
@@ -174,7 +175,7 @@ yours to create. Full surface: [docs/configuration.md](docs/configuration.md).
 - [examples/blueprint-authoring](examples/blueprint-authoring/README.md) — the one-time
   token + `<Kind>Configuration` wiring, and `github.krateo.io` CRs applied in order
   against a scratch repo.
-- `chart/samples/` — the 32 `<Kind>Configuration` CRs and one applyable test CR per kind
+- `chart/samples/` — the 33 `<Kind>Configuration` CRs and one applyable test CR per kind
   (`test-<kind>.yaml`).
 
 ## Docs
