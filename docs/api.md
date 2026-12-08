@@ -261,8 +261,8 @@ Two further properties of the observe path:
   *effective* permission, so any org member on a repo with a base permission would read
   back as an existing, up-to-date collaborator and the PUT would never fire.
   `affiliation=direct` is the only view that reports the repository-level grant this CR
-  owns. The findby walks every page via the `pageNumber` pagination strategy (short-page
-  termination), so a repository with more than 100 direct collaborators is observed in full.
+  owns. The findby walks every page via the `pageNumber` pagination strategy (ends when the
+  response has no `Link` `rel="next"`), so a repository with more than 100 direct collaborators is observed in full.
 - The findby matches `login` **case-insensitively** (`identifierComparison: caseFold`, oasgen-provider ≥ 1.5.0; exact below it). GitHub lists the canonical spelling (`OcToCaT` is `octocat`), so a CR spelling the login in another case is adopted instead of re-issuing the PUT every reconcile. The CR's own spelling still travels in the `{login}` of PUT and DELETE, which GitHub accepts.
 - Adding a user who is **not** an organization member creates a repository
   **invitation** (201), and an invitee is not a collaborator until they accept — so the

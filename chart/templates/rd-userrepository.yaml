@@ -121,12 +121,14 @@ spec:
         # Without it, a user owning more than 100 repos would read "not found" for one sitting on
         # page 2 and the controller would create it again.
         #
-        # End-of-collection is the SHORT-PAGE rule (no `response` block): a page holding fewer
-        # than pageSize items is the last. Deliberately NOT the Link-header signal — GitHub omits
-        # the Link header entirely when the results fit on one page, and a declared header that is
-        # absent is reported as Indeterminate (an error), which would fail the common case.
-        # Running out of maxPages is likewise Indeterminate, never "not found", so it cannot cause
-        # a duplicate create: 50 x 100 = 5000 owned repositories before the walk gives up.
+        # End-of-collection is GitHub's `Link` header: the walk continues while the response carries
+        # `rel="next"` and ends on the page that does not. A page that merely holds fewer than pageSize items no
+        # longer ends the walk. GitHub clamps per_page above 100 but still sends rel="next" (measured
+        # 2026-12-08: per_page=200 -> 100 items with rel="next"), and upstream is removing the short-page rule
+        # (https://github.com/krateo-platformops/oasgen-provider/issues/1242),
+        # so a `pageNumber` with pageSize and no `response` block will be refused. Running out of maxPages is
+        # Indeterminate, never "not found", so it can never cause a duplicate create: 50 x 100 = 5000 owned repositories
+        # before the walk gives up.
         pagination:
           type: pageNumber
           pageNumber:
@@ -137,6 +139,10 @@ spec:
               sizeIn: query
               sizePath: per_page
               pageSize: 100
+            response:
+              header:
+                name: Link
+                matches: 'rel="next"'
             maxPages: 50
       - action: update
         method: PATCH

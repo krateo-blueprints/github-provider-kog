@@ -11,6 +11,25 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-08 — Paginated findbys declare GitHub's `Link` header as the end of the list
+
+`Collaborator`, `PullRequest` and `UserRepository` walk their findby with `pagination.type: pageNumber`, `pageSize: 100`,
+`maxPages: 50` and had no `response` block, so oasgen ended the walk with the short-page rule (a page with fewer than `pageSize`
+items is the last). Upstream is removing that rule
+([oasgen-provider#1242](https://github.com/krateo-platformops/oasgen-provider/issues/1242)): a `pageNumber` with
+`request.pageSize` and no `response` block will be refused at generation and admission in a coming release.
+
+Each of the three now declares `pageNumber.response.header: {name: Link, matches: 'rel="next"'}`: the walk continues while the
+response carries `rel="next"`. Measured live against GitHub on 2026-12-08 (`GET /repos/<owner>/<repo>/issues?state=all`):
+`per_page=200` returned 100 items (GitHub clamps silently) and the response still carried `rel="next"`; `per_page=100` returned
+100 items with `rel="next"`; `per_page=50` returned 50 items with `rel="next"` at `per_page=50`; the last page has no `rel="next"`.
+`pageSize: 100` and `maxPages: 50` are unchanged.
+
+No floor change: the `response.header` block exists in the RestDefinition CRD at oasgen-provider 1.8.6. The comments in the three
+templates and the statements in `docs/api.md` and `docs/configuration.md` that described the short-page end now describe the
+header-ended walk. The entries below that say "short page" are history. A local kind measurement of the header-ended walk follows
+separately.
+
 ## 2026-12-08 — RepoCustomPropertyValue: the 33rd kind (#201)
 
 A kind for the value of one organization custom property on one repository (`PATCH`/`GET /repos/{owner}/{repo}/properties/values`).
