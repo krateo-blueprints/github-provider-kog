@@ -7,7 +7,8 @@
 #
 #   hack/floor-admit.sh --context kind-<name> [<repo root>]
 #
-# NOTE: this guard proves only the ADMISSION part of the floor (RestDefinition fields the CRDs accept). The
+# NOTE: this guard proves only the ADMISSION part of the floor (RestDefinition fields the CRDs accept; the strict
+# dry run also refuses pageNumber.response.header.absentMeans on a CRD below 1.14.0). The
 # 1.8.6 part of the floor is RUNTIME behaviour (a BranchProtection with no protection field set sends an
 # all-empty body, which oasgen-provider below 1.8.6 gets 422 for) and admission cannot see it: 1.8.5 and
 # 1.8.6 render byte-identical CRDs for this chart and both admit all 32. That part is guarded by

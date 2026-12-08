@@ -5,10 +5,11 @@ name: oasgen-validate
 #
 #   gh workflow run oasgen-validate.yaml -f oasgen_version=X.Y.Z
 #
-# Four independent layers, one kind cluster each (hack/oasgen-validate/<layer>/run.sh; docs/oasgen-validation.md).
+# Five independent layers, one kind cluster each (hack/oasgen-validate/<layer>/run.sh; docs/oasgen-validation.md).
 # No real GitHub and no credential are involved: every layer points githubBaseUrl at a fake served from the cluster
-# and uses the literal dummy-not-a-credential. On a pull request the layers run at 1.11.0, the known-good baseline,
-# so a change to a harness is checked against a release that is known to pass.
+# and uses the literal dummy-not-a-credential. On a pull request the layers run at the oasgen-provider FLOOR the chart
+# declares (krateo.io/requires-oasgen-provider in chart/Chart.yaml), read at run time so it cannot drift from the chart:
+# the chart does not install below it, and a harness change is checked against the oldest release the chart supports.
 on:
   workflow_dispatch:
     inputs:
@@ -19,6 +20,7 @@ on:
   pull_request:
     paths:
       - hack/oasgen-validate/**
+      - chart/Chart.yaml
       - .github/workflows/oasgen-validate.yaml
 
 permissions:
@@ -32,15 +34,39 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        layer: [f901, unans1019, rcverbs, ifv]
+        layer: [f901, unans1019, rcverbs, ifv, pagelink]
     env:
-      OASGEN_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.oasgen_version || '1.11.0' }}
+      OASGEN_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.oasgen_version || '' }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # On a pull request no version is given: use the lowest `>=` bound of the chart's own floor annotation.
+      - name: Resolve the oasgen-provider version
+        if: env.OASGEN_VERSION == ''
+        shell: bash
+        run: |
+          floor="$(python3 -I - chart/Chart.yaml <<'PY'
+          import re, sys, yaml
+          meta = yaml.safe_load(open(sys.argv[1]))
+          raw = str((meta.get("annotations") or {}).get("krateo.io/requires-oasgen-provider", "")).strip()
+          floors = []
+          for term in [t.strip() for t in raw.split(",") if t.strip()]:
+              m = re.match(r"^(>=|!=)\s*(\d+)\.(\d+)\.(\d+)$", term)
+              if not m:
+                  sys.exit("cannot parse term %r of krateo.io/requires-oasgen-provider %r" % (term, raw))
+              if m.group(1) == ">=":
+                  floors.append(tuple(int(x) for x in m.groups()[1:]))
+          if not floors:
+              sys.exit("no >= bound in krateo.io/requires-oasgen-provider %r" % raw)
+          print(".".join(str(x) for x in min(floors)))
+          PY
+          )"
+          [ -n "$floor" ] || { echo "could not read the floor from chart/Chart.yaml" >&2; exit 2; }
+          echo "OASGEN_VERSION=$floor" >> "$GITHUB_ENV"
+          echo "oasgen-provider version from the chart floor: $floor"
       - name: Check the oasgen-provider version
         shell: bash
         run: |
           [[ "$OASGEN_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "bad oasgen_version '$OASGEN_VERSION'" >&2; exit 2; }
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # the generated CRDs target Kubernetes >= 1.36
       - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
         with:

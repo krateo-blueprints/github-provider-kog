@@ -11,6 +11,46 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-08 — Paginated findbys end on GitHub's `Link` header; the floor moves to oasgen-provider 1.14.0
+
+`Collaborator`, `PullRequest` and `UserRepository` walk their findby with `pagination.type: pageNumber`, `pageSize: 100`,
+`maxPages: 50` and had no `response` block, so oasgen ended the walk with the short-page rule (a page with fewer than `pageSize`
+items is the last). oasgen-provider 1.14.0 removes that rule
+([oasgen-provider#1242](https://github.com/krateo-platformops/oasgen-provider/issues/1242), merged upstream): a `pageNumber`
+findby with no `response` end signal is refused at runtime, in the observe and in delete-identifier recovery, and generation
+records the warning code `PageNumberWithoutEndSignal` in the RestDefinition's `status.schemaWarnings`. These three kinds would
+sit at `Ready=Unknown`/`ObserveFailed` with a Warning event naming the field. Ordinary deletion still works.
+
+Each of the three now declares `pageNumber.response.header: {name: Link, matches: 'rel="next"', absentMeans: lastPage}`.
+In 1.14.0 the header is authoritative both ways: present with `rel="next"` means more pages, present without it means the last
+page, and absent means whatever `absentMeans` says (`lastPage` or `indeterminate`, default `indeterminate`); a short page ends
+nothing. GitHub omits `Link` entirely when a result fits on one page (measured live 2026-12-08: 3 branches and 4 open PRs at
+`per_page=100` carried no `Link` header; `per_page=2` carried `rel="next", rel="last"`; the last page of a multi-page walk carried
+only `rel="prev", rel="first"`), so without `absentMeans: lastPage` every lookup of 100 items or fewer would be Indeterminate.
+The header, not `response.body.totalItemsPath`, because GitHub's bare-array list endpoints have no total and the header branch is
+immune to page-size clamping (`per_page=200` is clamped to 100 and `rel="next"` still follows, measured the same day). Caveat: an
+intermediary that strips `Link` from page 1 of a multi-page collection would make the walk report the collection complete.
+`pageSize: 100` and `maxPages: 50` are unchanged.
+
+- **Floor raised from 1.8.6 to 1.14.0** (owner-approved), in `Chart.yaml` (description, annotation, comment), the README and the
+  docs. `absentMeans` does not exist in the RestDefinition CRD before 1.14.0, and the `pageNumber` schema there neither preserves
+  unknown fields nor declares `additionalProperties`, so on an older CRD the field is pruned silently, `kubectl` reports success and
+  every single-page lookup goes Indeterminate. 1.14.0 implies the older floors (1.8.6 for the `BranchProtection` empty body, 1.5.0
+  for `identifierComparison`, 0.76.0, not 0.77.0). `hack/floor-admit.sh` and `hack/floor-runtime.sh` read the floor from the annotation,
+  so they now test 1.14.0 without an edit. The installer must apply the `oasgen-provider-crds` 1.14.0 chart before, or in the same
+  edit as, this chart: [upgrading](./upgrading.md#upgrading-to-the-next-release-oasgen-provider-1140-first-or-in-the-same-edit).
+- **No template guard.** A Helm `lookup` of the RestDefinition CRD was considered, to fail the render when the CRD lacks
+  `absentMeans`. It was not added: Helm's `lookup` returns an error, not an empty result, when the caller may not `get` CRDs, so the
+  guard would fail installs that run without that permission. The pre-upgrade check in the upgrading runbook reads the live CRD instead.
+- **New validation layer `pagelink`** in `hack/oasgen-validate/` ([oasgen-validation](./oasgen-validation.md)): a fake GitHub that
+  sends `Link` the way GitHub does, the `PullRequest` RestDefinition from the checkout, single page without `Link`, a 105-PR walk
+  with the PR on page 2, an absent PR (both pages, one POST), a single page with the target absent (one create), a read of all 33 RestDefinitions for `PageNumberWithoutEndSignal`, and
+  a control phase with `absentMeans: indeterminate`: a single page with the target present is still adopted (a match ends the walk
+  before the end signal is read), a single page with the target absent is not created, and the multi-page verdicts stay the same. Not yet run: it needs oasgen-provider 1.14.0, which was not published when this was written.
+- **The pull-request run of `oasgen-validate` now uses the chart's floor**, read from `Chart.yaml`, instead of a fixed 1.11.0.
+
+The entries below that say "short page" are history.
+
 ## 2026-12-08 — oasgen-validate: four oasgen-provider harnesses move into GitHub CI
 
 Four kind-cluster test harnesses that validated an oasgen-provider release against this chart ran only on a maintainer's machine.
