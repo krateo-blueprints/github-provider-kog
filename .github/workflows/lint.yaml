@@ -12,14 +12,14 @@ jobs:
   pinned-uses:
     permissions:
       contents: read
-    uses: krateo-blueprints/charts/.github/workflows/pinned-uses.yaml@dfd2fde56249748002d2ce46613279c3ea2ff5b5 # 1.14.1
+    uses: krateo-blueprints/charts/.github/workflows/pinned-uses.yaml@bc8cda33683773a10d41777f640b33da4902f9a9 # 1.15.0
 
   # krateo-blueprints/charts REPOSITORY.md: one layout, naming and release standard across the org's
   # provider and operator repositories. Files only: no network, no token.
   repository-standard:
     permissions:
       contents: read
-    uses: krateo-blueprints/charts/.github/workflows/repository-standard.yaml@dfd2fde56249748002d2ce46613279c3ea2ff5b5 # 1.14.1
+    uses: krateo-blueprints/charts/.github/workflows/repository-standard.yaml@bc8cda33683773a10d41777f640b33da4902f9a9 # 1.15.0
 
   lint-docs:
     uses: krateo-platformops/.github/.github/workflows/lint-docs.yaml@ce0789323d6a51a9928d574b420a0e57385c1498 # 2.3.2
