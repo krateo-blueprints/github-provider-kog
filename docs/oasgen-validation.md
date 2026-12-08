@@ -28,8 +28,8 @@ One job per layer, each on its own kind cluster (Kubernetes 1.36), in parallel. 
 `oasgen-provider` at the requested version from `oci://ghcr.io/krateo-platformops/charts`, then this chart **from the
 checkout** (a subset of kinds, `githubBaseUrl` pointing at a fake GitHub served from the cluster as
 `http://fake.krateo-system.svc.cluster.local:8080`). No real GitHub and no credential are involved: the token Secret holds the
-literal `dummy-not-a-credential`. The layers take roughly 35 to 90 minutes, mostly fixed observation windows (resync is
-3 minutes, escalation bound 15 minutes).
+literal `dummy-not-a-credential`. On GitHub-hosted runners the layers took 16 to 36 minutes at oasgen-provider 1.11.0, mostly fixed observation windows (resync is
+3 minutes, escalation bound 15 minutes); the job timeout is 90 minutes.
 
 | Layer | What it covers |
 |-------|----------------|
