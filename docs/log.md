@@ -11,6 +11,23 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-08 — oasgen-validate: four oasgen-provider harnesses move into GitHub CI
+
+Four kind-cluster test harnesses that validated an oasgen-provider release against this chart ran only on a maintainer's machine.
+They are now `hack/oasgen-validate/<layer>/` and one workflow, `.github/workflows/oasgen-validate.yaml`, runs them on GitHub:
+`gh workflow run oasgen-validate.yaml -f oasgen_version=X.Y.Z`. How to run it and read the result: [oasgen-validation](./oasgen-validation.md).
+
+- **Layers**, one kind cluster each, in parallel: `f901` (a create with no HTTP status on a findby kind, oasgen-provider
+  [#901](https://github.com/krateo-platformops/oasgen-provider/issues/901)), `unans1019` (a permanently unanswerable existence
+  check, [#1019](https://github.com/krateo-platformops/oasgen-provider/issues/1019)), `rcverbs` (undeclared verbs and the drift
+  latch) and `ifv` (`Issue.issue_field_values`). The expectations are unchanged from the local harnesses; at oasgen-provider
+  1.11.0 they are 10, 28, 67 and 16.
+- **No credential and no outside service**: the fake GitHub runs as a pod from a digest-pinned `python:3.12-alpine` and the Secret
+  holds `dummy-not-a-credential`. Each harness takes `--context kind-<name>` and refuses any other context.
+- **Triggers**: `workflow_dispatch` with a required `oasgen_version`, and a pull request that touches the harnesses or the workflow,
+  which runs the layers at 1.11.0, the known-good baseline.
+- The chart now comes from the checkout, not from a clone's `origin/main`, so a pull request validates its own chart.
+
 ## 2026-12-08 — RepoCustomPropertyValue: the 33rd kind (#201)
 
 A kind for the value of one organization custom property on one repository (`PATCH`/`GET /repos/{owner}/{repo}/properties/values`).
