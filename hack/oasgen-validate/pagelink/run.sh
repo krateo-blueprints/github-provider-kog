@@ -97,6 +97,17 @@ echo "chart $(git -C "$root" rev-parse --short HEAD 2>/dev/null || echo unknown)
 NRENDER=$(helm template github-provider-kog "$W/c" -n $NS | /usr/bin/grep -c '^kind: RestDefinition$')
 [ "$NRENDER" = "$NKINDS" ] || { echo "exit 2: helm template renders $NRENDER RestDefinitions, this harness expects $NKINDS"; exit 2; }
 
+# status.schemaWarnings items are STRINGS: "[Code] ...", "generation error [Code] ..." or "validation error [Code] ..." (upstream
+# oas2jsonschema/errors.go builds "%s [%s]"). The code is the first bracketed token at the start; the rest of the message
+# is never matched (it holds other bracketed words such as [object], [string] and []). Anything that is not a string or has no
+# leading code reads NOCODE/NOTSTRING, which is counted as an instrument failure, never as "no warning".
+JQCODE='def wcode: if type=="string" then ((capture("^(?:generation error |validation error )?\\[(?<c>[A-Za-z][A-Za-z0-9]*)\\]") // {c: "NOCODE"}) | .c) else "NOTSTRING" end;'
+# ---- instrument self-test: the code extractor over the five documented shapes of a schemaWarnings string
+got=$(printf '%s\n' '["[DuplicateParameter] at spec.id: x [string]","[CRDGenWarning] y","generation error [PathNotFound] at spec.resource.verbsDescription[0].path: z","generation error [PathNotFound]: w","validation error [TypeMismatch] at spec.id: v []"]' \
+  | jq -r "$JQCODE"'[.[]|wcode]|join(",")' 2>"$OUT/selftest-jq.err") || got="jq failed: $(head -c 200 "$OUT/selftest-jq.err")"
+if [ "$got" = "DuplicateParameter,CRDGenWarning,PathNotFound,PathNotFound,TypeMismatch" ]; then echo "  extractor self-test: $got"
+else ifail "  INSTRUMENT FAILED: schemaWarnings code extractor self-test got '$got'"; fi
+
 # ---- cluster, oasgen, fake vendor
 "${K[@]}" create ns $NS >/dev/null || exit 4
 "${H[@]}" install oasgen-provider-crds "$CRD_CHART" --version "$VER" -n $NS --wait --timeout 10m >/dev/null || exit 4
@@ -196,11 +207,6 @@ list_before_post(){ awk -v p="/repos/$OWNER/$1/pulls" -v pre="/repos/$OWNER/$1/p
   $2=="GET" && index($3, pre)==1 { g=1 }
   $2=="POST" && $3==p { for(i=6;i<=NF;i++) if ($i==h) { if (g) ok=1; exit } }
   END { exit ok ? 0 : 1 }' "$OUT/fake-$3.log"; }
-# status.schemaWarnings items are STRINGS: "[Code] message" or "validation error [Code] at <path>: message" (upstream
-# oas2jsonschema/errors.go builds "%s [%s]"). The code is the first bracketed token at the start; the rest of the message
-# is never matched (it holds other bracketed words such as [object], [string] and []). Anything that is not a string or has no
-# leading code reads NOCODE/NOTSTRING, which is counted as an instrument failure, never as "no warning".
-JQCODE='def wcode: if type=="string" then ((capture("^(validation error )?\\[(?<c>[A-Za-z][A-Za-z0-9]*)\\]") // {c: "NOCODE"}) | .c) else "NOTSTRING" end;'
 eq(){ [ "$1" = "$2" ]; }
 ge1(){ [ "${1:-0}" -ge 1 ] 2>/dev/null; }
 
