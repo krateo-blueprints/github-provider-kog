@@ -930,6 +930,10 @@ and on oasgen-provider 1.11.0 (kind, fake GitHub):
   [Keeping a repository when its CR is deleted](#keeping-a-repository-when-its-cr-is-deleted) for how the annotation works).
 - **An archived repository accepts writes** (204), so a CR for an archived repository converges like any other. A repository
   that does not exist answers 404.
+- **A value removed directly on GitHub comes back.** The next resync finds it absent and re-sends it: one `PATCH`, then
+  nothing. That took 10 s on oasgen-provider 1.8.6 and 173 s on 1.11.0, so it is bounded by one resync interval (about
+  3 minutes). While it is absent the CR reports `Ready=False` (reason `Creating`) for one observe, so anything waiting on
+  its Ready condition sees a brief flap.
 - **Two CRs for the same repository and property are a user error.** Both report `Ready=True` while the value
   flips between them; nothing in the CRs shows the conflict.
 
@@ -949,8 +953,9 @@ spec is fixed):
 **Delete the value CRs before their `CustomProperty`.** When an organization property definition is deleted, GitHub drops
 its value from every repository, and a later `PATCH` for that property (which is what deleting a value CR sends) is refused
 with 422 `Unexpected property`. The kind declares `absenceIsAuthoritative` (`lookupIsComplete`: GitHub lists every value in
-one call; `matchFieldsAreImmutable`: `property_name` is the identifier), but in released oasgen-provider that block is read
-only on the create-recovery path: delete verification queries a `get` verb only, and this kind cannot have one. Until the
+one call; `matchFieldsAreImmutable`: `property_name` is the identifier), but in released oasgen-provider the block is read
+only on create recovery, after a create whose outcome is unknown or whose refusal is unconfirmed; our measurements do not
+exercise that path. Delete verification queries a `get` verb only, and this kind cannot have one. Until the
 oasgen-provider release that carries
 [oasgen-provider#1236](https://github.com/krateo-platformops/oasgen-provider/issues/1236) (delete verification falls back to
 `findby`), a value CR deleted after its `CustomProperty` therefore hangs on that 422 and keeps retrying. Re-creating the
