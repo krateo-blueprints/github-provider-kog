@@ -939,11 +939,12 @@ spec is fixed):
 | Cause | GitHub's message |
 |---|---|
 | a property the organization has not defined | `Unexpected property '<name>'` |
-| a value outside a `single_select` or `true_false` property's allowed values | `Value '<value>' is not allowed for property <name>` |
-| a value that does not match a string property's regular expression | `must match regular expression <regex>` |
-| a duplicate inside `values` | `values must be distinct` |
-| a list sent to a single-valued property | `values must be strings` |
-| a string sent to a `multi_select` property | `value must be a list of strings` |
+| a value outside a `single_select` or `true_false` property's allowed values | `Value '<value>' is not allowed for property '<name>'` |
+| a value that does not match a string property's regular expression | `Property '<name>' must match regular expression <regex>` |
+| a duplicate inside `values` | `Property '<name>' values must be distinct` |
+| a list sent to a single-valued property | `Property '<name>' values must be strings` |
+| a string sent to a `multi_select` property | `Property '<name>' value must be a list of strings` |
+| the same property twice in one request (not reachable from this kind: one property per CR) | `Updated properties must be unique, found duplicates: <name>, <name>` |
 
 **Delete the value CRs before their `CustomProperty`.** When an organization property definition is deleted, GitHub drops
 its value from every repository, and a later `PATCH` for that property (which is what deleting a value CR sends) is refused
@@ -953,7 +954,7 @@ only on the create-recovery path: delete verification queries a `get` verb only,
 oasgen-provider release that carries
 [oasgen-provider#1236](https://github.com/krateo-platformops/oasgen-provider/issues/1236) (delete verification falls back to
 `findby`), a value CR deleted after its `CustomProperty` therefore hangs on that 422 and keeps retrying. Re-creating the
-`CustomProperty` releases it (measured: the CR was released 60 s after the schema was back). The block is declared now so
+`CustomProperty` releases it (measured: the CR was released 60–72 s after the schema was back, in two runs). The block is declared now so
 that the fix takes effect with no chart change.
 
 Not measured: a property whose `values_editable_by` is `org_actors` written with a repository-only token, and a `required`
