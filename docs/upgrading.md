@@ -22,6 +22,44 @@ is destroyed. But the new shape never takes until you perform the migration belo
 > arriving owned). Same ordering, same gates, same halt triggers on both; the shape differences are called
 > out inline. Both are now on installer build 0.3.473 at `identifiers: [head, base]`.
 
+## Upgrading to the next release: oasgen-provider 1.14.0 first (or in the same edit)
+
+The next release declares `krateo.io/requires-oasgen-provider: ">= 1.14.0"` (0.23.0 declared `>= 1.8.6`). **Apply the
+`oasgen-provider-crds` 1.14.0 chart, and upgrade oasgen-provider to 1.14.0, BEFORE taking this chart version, or in the same
+edit.** The installer's floor gate refuses a pin beside an older oasgen-provider, but a plain `helm upgrade` of this chart
+does not check it.
+
+Why: `Collaborator`, `PullRequest` and `UserRepository` walk their findby with `pagination.type: pageNumber` and now declare
+`response.header: {name: Link, matches: 'rel="next"', absentMeans: lastPage}`. From oasgen-provider 1.14.0 a `pageNumber`
+findby with no `response` end signal is refused at runtime (no short-page rule any more), and the header is read as three
+states: present with `rel="next"` means more pages, present without it means the last page, absent means whatever
+`absentMeans` says (`lastPage` or `indeterminate`, default `indeterminate`). GitHub omits the `Link` header entirely when a
+result fits on one page (measured 2026-12-08: 3 branches and 4 open PRs at `per_page=100` carry none), so `absentMeans:
+lastPage` is what lets a lookup of 100 items or fewer resolve.
+
+The `absentMeans` field does not exist in the `RestDefinition` CRD before 1.14.0, and the `pageNumber` schema there neither
+preserves unknown fields nor declares `additionalProperties`. Against an older CRD the field is therefore **pruned
+silently**: `kubectl` and `helm` report success, nothing warns, and the three kinds then treat every single-page lookup
+(that is, almost every lookup) as Indeterminate. Hence the floor. Upstream:
+[oasgen-provider#1242](https://github.com/krateo-platformops/oasgen-provider/issues/1242).
+
+Symptom of an unpaired roll (this chart on an oasgen-provider below 1.14.0, or new oasgen-provider with the old chart):
+the three kinds sit at `Ready=Unknown` with reason `ObserveFailed`, not `Ready=False`. Read the Warning event on the CR: it
+names the pagination field. On 1.14.0 with the old chart, generation also records the code `PageNumberWithoutEndSignal` in
+the RestDefinition's `status.schemaWarnings`. **Ordinary deletion is unaffected**: a CR of these kinds can still be
+deleted. There is no admission exemption for objects already stored.
+
+Check before the upgrade: oasgen-provider is at 1.14.0 or later, and the live CRD carries the field. This must print the
+property list, with `absentMeans` in it:
+
+```sh
+kubectl get crd restdefinitions.ogen.krateo.io -o json | jq '.spec.versions[].schema.openAPIV3Schema.properties.spec.properties.resource.properties.verbsDescription.items.properties.pagination.properties.pageNumber.properties.response.properties.header.properties | keys'
+```
+
+An empty result or a list without `absentMeans` means the old CRD is still served: do not roll this chart yet. The chart
+has no template guard for this: Helm's `lookup` on a CRD fails the whole render with a Forbidden error for a user who may
+not `get` CRDs, instead of returning empty, so a guard would break installs that do not have that permission.
+
 ## Known issue: chart 0.17.0 to 0.21.0 declare an oasgen-provider floor that is too low
 
 Chart 0.17.0 through 0.21.0 declare `krateo.io/requires-oasgen-provider: ">= 0.76.0, != 0.77.0"` but need

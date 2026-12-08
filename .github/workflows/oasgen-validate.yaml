@@ -1,0 +1,95 @@
+name: oasgen-validate
+
+# Validates one oasgen-provider release against this chart on a real (kind) cluster, with a fake GitHub.
+# Run it for every new oasgen-provider release:
+#
+#   gh workflow run oasgen-validate.yaml -f oasgen_version=X.Y.Z
+#
+# Five independent layers, one kind cluster each (hack/oasgen-validate/<layer>/run.sh; docs/oasgen-validation.md).
+# No real GitHub and no credential are involved: every layer points githubBaseUrl at a fake served from the cluster
+# and uses the literal dummy-not-a-credential. On a pull request the layers run at the oasgen-provider FLOOR the chart
+# declares (krateo.io/requires-oasgen-provider in chart/Chart.yaml), read at run time so it cannot drift from the chart:
+# the chart does not install below it, and a harness change is checked against the oldest release the chart supports.
+on:
+  workflow_dispatch:
+    inputs:
+      oasgen_version:
+        description: oasgen-provider release to validate (X.Y.Z or X.Y.Z-rc.N, no leading v)
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - hack/oasgen-validate/**
+      - chart/Chart.yaml
+      - .github/workflows/oasgen-validate.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: validate (${{ matrix.layer }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        layer: [f901, unans1019, rcverbs, ifv, pagelink]
+    env:
+      OASGEN_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.oasgen_version || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # On a pull request no version is given: use the lowest `>=` bound of the chart's own floor annotation.
+      - name: Resolve the oasgen-provider version
+        if: env.OASGEN_VERSION == ''
+        shell: bash
+        run: |
+          floor="$(python3 -I - chart/Chart.yaml <<'PY'
+          import re, sys, yaml
+          meta = yaml.safe_load(open(sys.argv[1]))
+          raw = str((meta.get("annotations") or {}).get("krateo.io/requires-oasgen-provider", "")).strip()
+          floors = []
+          for term in [t.strip() for t in raw.split(",") if t.strip()]:
+              m = re.match(r"^(>=|!=)\s*(\d+)\.(\d+)\.(\d+)$", term)
+              if not m:
+                  sys.exit("cannot parse term %r of krateo.io/requires-oasgen-provider %r" % (term, raw))
+              if m.group(1) == ">=":
+                  floors.append(tuple(int(x) for x in m.groups()[1:]))
+          if not floors:
+              sys.exit("no >= bound in krateo.io/requires-oasgen-provider %r" % raw)
+          print(".".join(str(x) for x in min(floors)))
+          PY
+          )"
+          [ -n "$floor" ] || { echo "could not read the floor from chart/Chart.yaml" >&2; exit 2; }
+          echo "OASGEN_VERSION=$floor" >> "$GITHUB_ENV"
+          echo "oasgen-provider version from the chart floor: $floor"
+      - name: Check the oasgen-provider version
+        shell: bash
+        run: |
+          [[ "$OASGEN_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "bad oasgen_version '$OASGEN_VERSION'" >&2; exit 2; }
+      # the generated CRDs target Kubernetes >= 1.36
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          node_image: kindest/node:v1.36.4
+          cluster_name: ${{ matrix.layer }}
+      - name: Run ${{ matrix.layer }} against oasgen-provider ${{ env.OASGEN_VERSION }}
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/${{ matrix.layer }}"
+          mkdir -p "$out"
+          hack/oasgen-validate/${{ matrix.layer }}/run.sh "$OASGEN_VERSION" \
+            --context "kind-${{ matrix.layer }}" --root "$GITHUB_WORKSPACE" --out "$out" 2>&1 | tee "$out/run.log"
+      - name: Result
+        if: always()
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/${{ matrix.layer }}/run.log"
+          { echo "### ${{ matrix.layer }} on oasgen-provider $OASGEN_VERSION"; echo; \
+            echo "    $(grep '^RESULT: ' "$log" | tail -n 1 || true)"; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: oasgen-validate-${{ matrix.layer }}-${{ env.OASGEN_VERSION }}
+          path: ${{ runner.temp }}/${{ matrix.layer }}
+          if-no-files-found: warn
+          retention-days: 14
