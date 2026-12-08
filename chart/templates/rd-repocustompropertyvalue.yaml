@@ -1,0 +1,90 @@
+{{- if include "github-provider-kog.kindEnabled" (list . "RepoCustomPropertyValue") -}}
+apiVersion: ogen.krateo.io/v1alpha1
+kind: RestDefinition
+metadata:
+  name: {{ .Release.Name }}-repocustompropertyvalue
+  namespace: {{ .Release.Namespace }}
+spec:
+  {{- include "github-provider-kog.serverURL" . | nindent 2 }}
+  oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-repocustompropertyvalue/repocustompropertyvalue.yaml
+  resourceGroup: {{ .Values.resourceGroup }}
+  resource:
+    kind: RepoCustomPropertyValue
+    # One CR = one property of one repository. property_name picks the item in GitHub's array
+    # response, and it is immutable once the CRD is generated.
+    identifiers:
+      - property_name
+    # Status carries only the identifier: value and values are not listed.
+    additionalStatusFields: []
+    # Compare exactly the update body's paths. Needs an update verb, which this kind has.
+    compareScope: updatable
+    configurationFields: []
+    # absenceIsAuthoritative asserts that a successful findby with no match is proof of absence.
+    # Generation refuses it unless the findby has pagination OR lookupIsComplete, AND
+    # identifiersMatchPolicy is AND (hence AND on the findby below). Both assertions hold here:
+    # property_name is the identifier and is immutable, and GitHub lists every value of a
+    # repository in one response (12 of 12 measured, no pagination, no Link header). `after` is
+    # omitted, so the runtime's 2m default applies.
+    #
+    # What it does TODAY: in released oasgen-provider it is read only on the create-recovery path.
+    # Delete verification queries a `get` verb only, and this kind cannot have one (a get
+    # responseTransform cannot see the CR's property_name to pick the item). The block is declared
+    # now so that it takes effect, with no chart change, on the oasgen-provider release that
+    # carries https://github.com/krateo-platformops/oasgen-provider/issues/1236 (with no `get`
+    # verb and the block declared, delete verification falls back to findby). Until then see
+    # docs/usage.md, "RepoCustomPropertyValue": delete the value CRs before their CustomProperty.
+    absenceIsAuthoritative:
+      matchFieldsAreImmutable: true
+      lookupIsComplete: true
+    verbsDescription:
+      # Create and update are one PATCH on one URL. The spec is flat, GitHub wants a list, so a
+      # requestTransform wraps the single item. The jq document is the assembled body, so '.' is
+      # {property_name, value | values}; owner and repo are path parameters and not in the body.
+      # GitHub merges: properties not listed in the PATCH are left untouched.
+      - action: create
+        method: PATCH
+        path: /repos/{owner}/{repo}/properties/values
+        requestTransform:
+          inline: |
+            {properties: [{property_name: .property_name, value: (if has("values") then .values else .value end)}]}
+      - action: update
+        method: PATCH
+        path: /repos/{owner}/{repo}/properties/values
+        requestTransform:
+          inline: |
+            {properties: [{property_name: .property_name, value: (if has("values") then .values else .value end)}]}
+      # Observe is a findby over the top-level array (GitHub returns one unpaged array holding every
+      # property that has a value). notFoundBody sees the SINGLE matched item AFTER the findby
+      # responseTransform below, so a multi_select item arrives as {property_name, values} and a
+      # string item as {property_name, value}.
+      - action: findby
+        method: GET
+        path: /repos/{owner}/{repo}/properties/values
+        # An item with neither a value nor values counts as absent (a create follows). GitHub omits
+        # unset properties from the listing, so this is a guard, not the usual path.
+        notFoundBody:
+          inline: |
+            (.value == null) and (.values == null)
+        # property_name is case-insensitive at GitHub: a write maps it to the schema's spelling and
+        # the listing returns that spelling (measured). caseFold applies to the findby match and to
+        # the drift compare of the identifier.
+        identifierComparison: caseFold
+        # Required by absenceIsAuthoritative (generation refuses OR/unset). One identifier, so AND
+        # changes nothing else.
+        identifiersMatchPolicy: AND
+        # GitHub's `value` is a string OR an array; the CR keeps them in two fields. The
+        # responseTransform reshapes EACH ITEM of the collection before matching, so the matched
+        # item and the drift compare see {property_name, values} for a multi_select property.
+        responseTransform:
+          inline: |
+            if (.value | type) == "array" then {property_name: .property_name, values: .value} else . end
+      # Delete is GitHub's "unset": the same PATCH with value null. The krateo.io/deletion-policy:
+      # orphan annotation is the opt-out (docs/usage.md). A null for a property whose schema no
+      # longer exists is a 422 "Unexpected property".
+      - action: delete
+        method: PATCH
+        path: /repos/{owner}/{repo}/properties/values
+        requestTransform:
+          inline: |
+            {properties: [{property_name: .property_name, value: null}]}
+{{- end }}

@@ -1,7 +1,7 @@
 ---
 type: Architecture
 title: github-provider-kog — overview
-description: What the chart ships and how it works — 32 RestDefinitions plus trimmed OpenAPI specs that oasgen-provider turns into github.krateo.io CRDs and a controller per kind, how each kind decides drift via compareScope, what keeps every one of the 32 native, and why the chart ships no runtime component of its own.
+description: What the chart ships and how it works — 33 RestDefinitions plus trimmed OpenAPI specs that oasgen-provider turns into github.krateo.io CRDs and a controller per kind, how each kind decides drift via compareScope, what keeps every one of the 33 native, and why the chart ships no runtime component of its own.
 resource: oci://ghcr.io/krateo-blueprints/charts/github-provider-kog
 tags: [krateo, kog, oasgen-provider, rest-dynamic-controller, github]
 timestamp: 2026-09-09T00:00:00Z
@@ -9,10 +9,10 @@ timestamp: 2026-09-09T00:00:00Z
 
 # Overview
 
-github-provider-kog exposes 32 GitHub REST resources as `github.krateo.io` Kubernetes
+github-provider-kog exposes 33 GitHub REST resources as `github.krateo.io` Kubernetes
 kinds. It ships **no controller of its own** for any of them — it declares the API
 mapping and lets `oasgen-provider` generate the CRDs and spawn a
-`rest-dynamic-controller` per kind. Every one of the 32 calls `api.github.com` directly:
+`rest-dynamic-controller` per kind. Every one of the 33 calls `api.github.com` directly:
 there is no proxy, no plugin, no image. The chart is RestDefinitions and OpenAPI
 documents, and nothing else.
 
@@ -84,6 +84,7 @@ in [api](./api.md).
 | Kind | GitHub API | What a CR expresses |
 |------|-----------|---------------------|
 | `CustomProperty` | `PUT /orgs/{org}/properties/schema/{property_name}` | an org custom-property definition |
+| `RepoCustomPropertyValue` | `PATCH /repos/{owner}/{repo}/properties/values` | the value of one org custom property on one repository |
 | `CodeSecurityConfig` | `POST /orgs/{org}/code-security/configurations` | an org code-security configuration |
 | `AutomatedSecurityFixes` | `PUT /repos/{owner}/{repo}/automated-security-fixes` | whether Dependabot security updates are on for a repository |
 
@@ -101,28 +102,28 @@ The chart (`chart/`) renders, per kind, two manifests:
 | `rd-<kind>.yaml` | `RestDefinition` (ogen.krateo.io/v1alpha1) | the API mapping: `resource.kind`, identifiers, additional status fields, `compareScope`, the per-verb method/path table, request-field mappings |
 | `configmap-<kind>.yaml` | `ConfigMap` | the trimmed OpenAPI 3.0 spec the RestDefinition references via `oasPath: configmap://...` |
 
-All 32 ConfigMaps are a plain `.Files.Get`: every kind is native, so its asset is copied
+All 33 ConfigMaps are a plain `.Files.Get`: every kind is native, so its asset is copied
 into the ConfigMap verbatim and contains no template action.
 
-That is the whole render — 32 ConfigMaps and 32 RestDefinitions. **The chart ships no
+That is the whole render — 33 ConfigMaps and 33 RestDefinitions. **The chart ships no
 runtime component**: no `Deployment`, no `Service`, no image, nothing that has to be
 built or pulled. The only workloads in play are the `rest-dynamic-controller`s
 oasgen-provider deploys per kind, which are not this chart's.
 
 Every generated CRD lands under `resourceGroup` (default `github.krateo.io`), the
-chart's `resourceGroup` value ([configuration](./configuration.md)). All 32 kinds render
+chart's `resourceGroup` value ([configuration](./configuration.md)). All 33 kinds render
 by default, and `kinds` narrows that to a chosen list.
 
 **Size for one pod per kind, plus one.** Each RestDefinition runs one
 `rest-dynamic-controller` pod, whether or not a CR of its kind exists, and the composition
-adds its own controller pod: 33 pods by default. On krateo-057, 32 controllers run while
+adds its own controller pod: 34 pods by default. On krateo-057, 32 controllers run while
 only `Repository` and `PullRequest` have resource CRs. A namespace pod quota counts all of
 them, and a controller the quota refuses leaves its kind with a CRD that nothing
 reconciles. With `kinds: [Repository, PullRequest]` the provider needs 3 pods.
 
 ## How oasgen-provider turns this into live kinds
 
-`oasgen-provider` (installed cluster-wide) watches the 32 `RestDefinition`s. For each it:
+`oasgen-provider` (installed cluster-wide) watches the 33 `RestDefinition`s. For each it:
 
 1. reads the referenced OpenAPI ConfigMap (`configmap://<ns>/<name>/<file>`),
 2. generates the CRD under `github.krateo.io`, unioning the request fields across the
@@ -134,11 +135,11 @@ The required version is **≥ 1.8.6**. 1.8.6 is where a `BranchProtection` with 
 `githubBaseUrl` sets for GitHub Enterprise. Before that the floor was 0.38.0, where the `GitRef` pattern admission guard
 reaches the generated CRD. `GitRef`'s create resolves its base sha with a
 `dependentLookups` chain, a primitive that landed in 0.36.0. The earlier
-floor was 0.23.0 — 25 of the 32 RestDefinitions declare `compareScope: updatable`, the
+floor was 0.23.0 — 26 of 33 RestDefinitions declare `compareScope: updatable`, the
 field 0.23.0 added — and that requirement still holds, now subsumed by 1.8.6.
 
 Because every RestDefinition's OpenAPI declares a bearer `securityScheme`,
-oasgen-provider also generates a per-kind **`<Kind>Configuration`** CRD — 32 of them,
+oasgen-provider also generates a per-kind **`<Kind>Configuration`** CRD — 33 of them,
 `RepositoryConfiguration` through `AutomatedSecurityFixesConfiguration` — and adds a
 `spec.configurationRef` field to every resource CR. That is where the GitHub token
 wiring lives ([usage](./usage.md), [api](./api.md)).
@@ -207,7 +208,7 @@ verb and cannot choose between two paths at runtime, so the user-owned create is
 kind rather than a mode of this one. Krateo destinations are normally org-owned;
 `UserRepository` is for the case where the destination belongs to the token's own account.
 
-## What keeps all 32 kinds native
+## What keeps all 33 kinds native
 
 Not one of them has a hop in front of `api.github.com`. That is possible because a
 RestDefinition expresses more than a path table, and the quirks that would otherwise
@@ -345,9 +346,9 @@ Configuration via `spec.configurationRef.name`. The Krateo portal write-path onl
 **references** these Configuration CRs — it never creates them or the Secret, and the
 token is never handled by the browser or snowplow ([usage](./usage.md)).
 
-One PAT can drive the whole chart. Each of the 32 kinds gets its own
+One PAT can drive the whole chart. Each of the 33 kinds gets its own
 `<Kind>Configuration`, but they may all carry the same name — `chart/samples/`
-ships 31 of the 32 as `github-blueprints-config` — so a single token Secret backs every kind
+ships 32 of 33 as `github-blueprints-config` — so a single token Secret backs every kind
 in use except `UserRepository`, which creates repositories in the token's own account and so
 gets its own Configuration carrying the intended user's token. What that token must be allowed to do differs by kind:
 
@@ -365,7 +366,7 @@ the chart requires one token for everything ([usage](./usage.md)).
 
 Stated plainly, because the difference matters:
 
-- `helm lint` is clean and all 32 kinds render by default — 32 ConfigMaps + 32 RestDefinitions and
+- `helm lint` is clean and all 33 kinds render by default — 33 ConfigMaps + 33 RestDefinitions and
   nothing else, with zero plugin references anywhere in the rendered output.
 - Every RestDefinition path + method was cross-checked against the operations declared
   in its own OpenAPI asset — zero mismatches.

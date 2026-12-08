@@ -1,0 +1,92 @@
+openapi: 3.0.3
+info:
+  version: 2022-11-28
+  title: GitHub v3 REST API - Repository custom property values
+servers:
+  - url: https://api.github.com
+paths:
+  "/repos/{owner}/{repo}/properties/values":
+    patch:
+      summary: Create or update custom property values for a repository
+      operationId: repos/custom-properties-for-repos-create-or-update-repository-values
+      parameters:
+        - $ref: '#/components/parameters/owner'
+        - $ref: '#/components/parameters/repo'
+      # GitHub's body is {properties: [{property_name, value}, ...]}. This asset models ONE item, flat; the RD's requestTransform wraps it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [property_name]
+              # Exactly one of value / values (the BranchProtection contexts/checks pattern; admission-time CEL needs oasgen-provider >= 1.8.4).
+              x-kubernetes-validations:
+                - rule: "has(self.value) != has(self.values)"
+                  message: "set exactly one of value (a string) or values (a list of strings)"
+              properties:
+                property_name:
+                  type: string
+                  description: The name of the property
+                value:
+                  type: string
+                  description: The value assigned to the property (single-valued properties)
+                values:
+                  type: array
+                  description: The values assigned to the property (multi_select properties)
+                  # uniqueItems makes oasgen compare the list as a set, so the order GitHub returns
+                  # (sorted) does not matter, and the API server refuses duplicates as GitHub does.
+                  uniqueItems: true
+                  items:
+                    type: string
+      responses:
+        '204':
+          description: No Content when custom property values are successfully created or updated
+    get:
+      summary: Get all custom property values for a repository
+      operationId: repos/custom-properties-for-repos-get-repository-values
+      parameters:
+        - $ref: '#/components/parameters/owner'
+        - $ref: '#/components/parameters/repo'
+      responses:
+        '200':
+          description: Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CustomPropertyValue'
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+  parameters:
+    owner:
+      name: owner
+      in: path
+      required: true
+      schema:
+        type: string
+    repo:
+      name: repo
+      in: path
+      required: true
+      schema:
+        type: string
+  schemas:
+    CustomPropertyValue:
+      type: object
+      properties:
+        property_name:
+          type: string
+        value:
+          type: string
+        values:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+security:
+  - accessToken: []
