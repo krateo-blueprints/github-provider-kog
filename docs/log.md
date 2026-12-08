@@ -40,7 +40,7 @@ expectations (CRD shape, order, case, delete, token scan). Checks added: `hack/o
 category C), `hack/cel-rule-examples.yaml` (4 examples).
 
 Chart `version` is the release tag, so no version moves here. `krateo.io/requires-oasgen-provider` is unchanged (`>= 1.8.6`):
-the check of the new RestDefinition at the declared floor (`hack/floor-admit.sh`) is pending.
+the fake-vendor suite passed at the declared floor (oasgen-provider 1.8.6) and on 1.11.0, so the floor is unchanged.
 
 ## 2026-12-07 — Repository custom_properties: create-only, measured on 1.11.0
 
