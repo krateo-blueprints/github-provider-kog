@@ -12,19 +12,27 @@
 # Expectations, as EXPECT lines:
 #   A  single page    the fake holds 3 PRs and sends NO Link header; a CR for an existing head/base is adopted (status.number set),
 #                     zero POSTs; the fake got >= 1 listing GET (a stalled loop cannot pass), never asked for page 2, and sent no Link.
+#   A0 single, absent the same single-page repo, target ABSENT: the end signal is consulted (a page with no match), lastPage ends the
+#                     walk, so exactly 1 POST, page 2 never requested, >= 1 listing GET before the POST (log order).
 #   B  multi page     105 PRs; page 1 (per_page=100) carries rel="next"+rel="last", page 2 carries only rel="prev"+rel="first"; a CR whose
 #                     PR sits on page 2 is adopted with zero POSTs; the fake saw page=1 AND page=2 requested (>= 1 each).
 #   C  absent         a head/base on neither page: both pages are requested BEFORE exactly ONE POST (status.number = 106).
 #   D  every RD       for all 33 RDs, status.schemaWarnings has no entry with code PageNumberWithoutEndSignal (the code is read, never
 #                     message text); all 33 are Ready (so a warning could have been written); the 3 RDs read back absentMeans lastPage
-#                     from the cluster and exactly those 3 carry a pageNumber response. Positive control: a copy of the PullRequest RD
-#                     WITHOUT a response block does get that code, so the instrument can see it.
-#   CONTROL           patch the PullRequest RD in-cluster to absentMeans: indeterminate, wait for it to reconcile and the controller to
-#                     roll, then rerun the cases with fresh CRs and fresh repositories:
-#   A'                single page, no Link: NOT adopted, NO POST, Ready not True, and a Warning event (its reason is printed; read it
-#                     from the runtime, not assumed). This proves absentMeans: lastPage is what makes A pass.
-#   B', C'            multi page WITH Link: verdicts identical to B and C. This proves absentMeans is consulted only when the header is
-#                     absent. lastPage is restored at the end and read back.
+#                     from the cluster and exactly those 3 carry a pageNumber response. schemaWarnings items are STRINGS ("[Code] ..." or
+#                     "validation error [Code] at ..."); the code is the leading bracketed token, nothing else in a message is matched.
+#                     Positive control: a copy of the PullRequest RD WITHOUT a response block does get that code, so the instrument can
+#                     see it.
+#   CONTROL           patch the PullRequest RD in-cluster to absentMeans: indeterminate and wait for the patched value to read back (the
+#                     controller reads the RD live, so it does not restart); CRs are created only after the readback, with fresh repos:
+#   A-ctl             single page, no Link, target PRESENT: still adopted. The match short-circuit: the predicate runs on each page and a
+#                     match returns at once (upstream WalkPaginated), so the end signal and absentMeans are consulted only on a page
+#                     with NO match.
+#   A0'               single page, no Link, target ABSENT: this is where absentMeans decides. No POST over a window longer than one
+#                     resync, >= 1 listing GET (not a stalled loop), Ready not True, a Warning event (reason printed from the runtime,
+#                     not asserted) and no create event. This proves absentMeans: lastPage is what makes A0 create.
+#   B', C'            multi page WITH Link: verdicts identical to B and C. This proves absentMeans is not consulted when the header is
+#                     present. lastPage is restored at the end and read back.
 # Instrument failures (an empty fake log, a marker that does not land, an unreadable RD, a missing capture) are recorded and fail
 # the job; they are never read as a zero.
 #
@@ -183,6 +191,16 @@ pages_before_post(){ awk -v p="/repos/$OWNER/$1/pulls" -v pre="/repos/$OWNER/$1/
   $2=="GET" && index($3, pre)==1 && $3 ~ /[?&]page=2(&|$)/ { p2=1 }
   $2=="POST" && $3==p { for(i=6;i<=NF;i++) if ($i==h) { if (p1 && p2) ok=1; exit } }
   END { exit ok ? 0 : 1 }' "$OUT/fake-$3.log"; }
+# a listing GET happened before the first POST for the head
+list_before_post(){ awk -v p="/repos/$OWNER/$1/pulls" -v pre="/repos/$OWNER/$1/pulls?" -v h="head=$2" '
+  $2=="GET" && index($3, pre)==1 { g=1 }
+  $2=="POST" && $3==p { for(i=6;i<=NF;i++) if ($i==h) { if (g) ok=1; exit } }
+  END { exit ok ? 0 : 1 }' "$OUT/fake-$3.log"; }
+# status.schemaWarnings items are STRINGS: "[Code] message" or "validation error [Code] at <path>: message" (upstream
+# oas2jsonschema/errors.go builds "%s [%s]"). The code is the first bracketed token at the start; the rest of the message
+# is never matched (it holds other bracketed words such as [object], [string] and []). Anything that is not a string or has no
+# leading code reads NOCODE/NOTSTRING, which is counted as an instrument failure, never as "no warning".
+JQCODE='def wcode: if type=="string" then ((capture("^(validation error )?\\[(?<c>[A-Za-z][A-Za-z0-9]*)\\]") // {c: "NOCODE"}) | .c) else "NOTSTRING" end;'
 eq(){ [ "$1" = "$2" ]; }
 ge1(){ [ "${1:-0}" -ge 1 ] 2>/dev/null; }
 
@@ -192,15 +210,16 @@ absent_of(){ "${K[@]}" -n $NS get restdefinition "$1" -o json 2>/dev/null | jq -
 echo "  PullRequest RD absentMeans: $(absent_of $RD)"
 
 echo; echo "[$(ts)] ===== A, B, C ====="
-applycr pl-a single pl/s2; applycr pl-b multi-b pl/m001; applycr pl-c multi-c pl/absent
+applycr pl-a single pl/s2; applycr pl-a0 single-a0 pl/absent; applycr pl-b multi-b pl/m001; applycr pl-c multi-c pl/absent
 waitnum pl-a 300 || echo "  [$(ts)] pl-a: no status.number after 300 s"
+waitnum pl-a0 300 || echo "  [$(ts)] pl-a0: no status.number after 300 s"
 waitnum pl-b 300 || echo "  [$(ts)] pl-b: no status.number after 300 s"
 waitnum pl-c 300 || echo "  [$(ts)] pl-c: no status.number after 300 s"
 sleep 60     # dwell: a late POST or a late page request would show up here
-for cr in pl-a pl-b pl-c; do echo "  $cr: status.number=$(crnum $cr) Ready=$(readyof $cr)"; done
-na=$(crnum pl-a); nb=$(crnum pl-b); nc=$(crnum pl-c)
+for cr in pl-a pl-a0 pl-b pl-c; do echo "  $cr: status.number=$(crnum $cr) Ready=$(readyof $cr)"; done
+na=$(crnum pl-a); na0=$(crnum pl-a0); nb=$(crnum pl-b); nc=$(crnum pl-c)
 fakelog base
-echo "  fake listing GETs: single $(nlist single any base), multi-b $(nlist multi-b any base), multi-c $(nlist multi-c any base)"
+echo "  fake listing GETs: single $(nlist single any base), single-a0 $(nlist single-a0 any base), multi-b $(nlist multi-b any base), multi-c $(nlist multi-c any base)"
 
 echo; echo "---- A: single page, no Link header, adopt"
 check "A1 pl-a adopted the existing PR (status.number 2 for head pl/s2)" eq "$na" 2
@@ -208,6 +227,13 @@ check "A2 zero POSTs for pl/s2 on repo single (got $(nposts single pl/s2 base))"
 check "A3 >= 1 listing GET reached the fake for repo single (got $(nlist single any base)); a stalled loop cannot pass" ge1 "$(nlist single any base)"
 check "A4 the fake sent no Link header on any single-repo listing (none=$(nlink single none base) of $(nlist single any base)) and page 2 was never requested (got $(nlist single 2 base))" \
   bash -c '[ "$1" = "$2" ] && [ "$2" -ge 1 ] && [ "$3" = 0 ]' _ "$(nlink single none base)" "$(nlist single any base)" "$(nlist single 2 base)"
+
+echo; echo "---- A0: single page, no Link header, target ABSENT: the end signal is consulted (page with no match), lastPage ends the walk, one create"
+check "A0-1 exactly 1 POST for pl/absent on repo single-a0 (got $(nposts single-a0 pl/absent base))" eq "$(nposts single-a0 pl/absent base)" 1
+check "A0-2 page 2 was never requested on single-a0 (got $(nlist single-a0 2 base)) and the fake sent no Link (none=$(nlink single-a0 none base) of $(nlist single-a0 any base) listings)" \
+  bash -c '[ "$1" = 0 ] && [ "$2" = "$3" ] && [ "$3" -ge 1 ]' _ "$(nlist single-a0 2 base)" "$(nlink single-a0 none base)" "$(nlist single-a0 any base)"
+a03(){ list_before_post "$1" "$2" "$3" && [ "$4" = 4 ]; }
+check "A0-3 >= 1 listing GET BEFORE that POST (log order); pl-a0 has status.number 4 (got '$na0')" a03 single-a0 pl/absent base "$na0"
 
 echo; echo "---- B: multi page, the PR is on page 2, adopt"
 check "B1 pl-b adopted the PR on page 2 (status.number 1 for head pl/m001)" eq "$nb" 1
@@ -221,7 +247,7 @@ echo; echo "---- C: head/base on neither page, both pages walked, then exactly o
 check "C1 exactly 1 POST for pl/absent on repo multi-c (got $(nposts multi-c pl/absent base))" eq "$(nposts multi-c pl/absent base)" 1
 check "C2 pages 1 and 2 were both requested BEFORE that POST" pages_before_post multi-c pl/absent base
 check "C3 pl-c has status.number 106 after the create (got '$nc')" eq "$nc" 106
-for cr in pl-a pl-b pl-c; do dropcr $cr; done
+for cr in pl-a pl-a0 pl-b pl-c; do dropcr $cr; done
 
 # ---- D: all 33 RDs
 echo; echo "[$(ts)] ===== D: schemaWarnings and absentMeans on all RestDefinitions ====="
@@ -230,10 +256,13 @@ if ! jq -e '.items|type=="array"' "$OUT/restdefinitions.json" >/dev/null 2>&1; t
 else
   nrd=$(jq '.items|length' "$OUT/restdefinitions.json")
   nrdy=$(jq '[.items[]|select(any(.status.conditions[]?; .type=="Ready" and .status=="True"))]|length' "$OUT/restdefinitions.json")
-  nwarn=$(jq '[.items[]|select(any(.status.schemaWarnings[]?; .code=="PageNumberWithoutEndSignal"))]|length' "$OUT/restdefinitions.json")
-  nany=$(jq '[.items[]|select((.status.schemaWarnings // [])|length>0)]|length' "$OUT/restdefinitions.json")
+  jqrd(){ jq -r "$JQCODE$1" "$OUT/restdefinitions.json" 2>"$OUT/restdefinitions-jq.err" || { ifail "  INSTRUMENT FAILED: jq failed on restdefinitions.json: $(head -c 300 "$OUT/restdefinitions-jq.err")"; echo -1; }; }
+  nwarn=$(jqrd '[.items[]|select(any(.status.schemaWarnings[]?; wcode=="PageNumberWithoutEndSignal"))]|length')
+  nany=$(jqrd '[.items[]|select((.status.schemaWarnings // [])|length>0)]|length')
+  nbad=$(jqrd '[.items[]|.status.schemaWarnings[]?|wcode|select(.=="NOCODE" or .=="NOTSTRING")]|length')
+  [ "$nbad" = 0 ] || ifail "  INSTRUMENT FAILED: $nbad schemaWarnings entries have no leading [Code] (or are not strings); the format changed or the capture is wrong"
   echo "  RestDefinitions: $nrd; Ready: $nrdy; with any schemaWarnings: $nany; with code PageNumberWithoutEndSignal: $nwarn"
-  jq -r '.items[]|select((.status.schemaWarnings // [])|length>0)|"    \(.metadata.name): \([.status.schemaWarnings[]|.code]|join(","))"' "$OUT/restdefinitions.json"
+  jqrd '.items[]|select((.status.schemaWarnings // [])|length>0)|"    \(.metadata.name): \([.status.schemaWarnings[]|wcode]|join(","))"'
   check "D1 $nrd of $NKINDS RestDefinitions are Ready (a warning could have been written for each)" bash -c '[ "$1" = "$3" ] && [ "$2" = "$3" ]' _ "$nrd" "$nrdy" "$NKINDS"
   check "D2 $nwarn of $nrd RestDefinitions carry schemaWarnings code PageNumberWithoutEndSignal (must be 0)" eq "$nwarn" 0
   names=$(jq -r '[.items[] | select(any(.spec.resource.verbsDescription[]?; (.pagination.pageNumber.response.header // null) == {name:"Link", matches:"rel=\"next\"", absentMeans:"lastPage"})) | .metadata.name] | sort | join(" ")' "$OUT/restdefinitions.json")
@@ -250,56 +279,72 @@ fi
   | .spec.resource.kind = "PagelinkCtl"
   | (.spec.resource.verbsDescription[] | select(.action=="findby") | .pagination.pageNumber) |= del(.response)' > "$W/noresponse.json" \
   && "${K[@]}" apply -f "$W/noresponse.json" >/dev/null || ifail "  INSTRUMENT FAILED: could not apply the no-response control RestDefinition"
-seen=
+seen=; parsed=0
 for i in $(seq 1 30); do
-  seen=$("${K[@]}" -n $NS get restdefinition pagelink-ctl-noresponse -o json 2>/dev/null | jq -r '[.status.schemaWarnings[]?|.code]|join(",")' 2>/dev/null)
-  case ",$seen," in *,PageNumberWithoutEndSignal,*) break;; esac; sleep 10; done
+  if "${K[@]}" -n $NS get restdefinition pagelink-ctl-noresponse -o json > "$W/ctlrd.json" 2>"$OUT/ctlrd.err" \
+     && sv=$(jq -r "$JQCODE"'[.status.schemaWarnings[]?|wcode]|join(",")' "$W/ctlrd.json" 2>>"$OUT/ctlrd.err"); then
+    parsed=1; seen=$sv; case ",$seen," in *,PageNumberWithoutEndSignal,*) break;; esac
+  fi
+  sleep 10; done
+[ "$parsed" = 1 ] || ifail "  INSTRUMENT FAILED: could not read or parse the control RD's schemaWarnings: $(head -c 300 "$OUT/ctlrd.err")"
 echo "  control RD without a response block: schemaWarnings codes: '$seen'"
 check "D5 positive control: a pageNumber RD with no response block draws code PageNumberWithoutEndSignal (the check in D2 can see it)" bash -c 'case ",$1," in *,PageNumberWithoutEndSignal,*) exit 0;; esac; exit 1' _ "$seen"
 "${KD[@]}" -n $NS delete restdefinition pagelink-ctl-noresponse --wait=true --timeout=120s >/dev/null 2>&1 || echo "  warning: control RD not removed within 120 s"
 
 # ---- CONTROL: absentMeans: indeterminate
 echo; echo "[$(ts)] ===== CONTROL: PullRequest RD patched to absentMeans: indeterminate ====="
-podset(){ "${K[@]}" -n $NS get pods -o json | jq -r --arg p "$DEP-" '[.items[]|select(.metadata.name|startswith($p))|.metadata.uid]|sort|join(",")'; }
-setabsent(){ local val=$1 i
+# The RD is read LIVE by rest-dynamic-controller on every call (upstream getter.go Get(): "a value edit takes effect on the next
+# reconcile with no restart"), so the controller pod set does NOT change after the patch and no pod wait is made. What is waited
+# for is the readback of the patched value from the cluster; the control CRs are created only AFTER that readback, so every
+# reconcile of them sees the patched RD.
+setabsent(){ local val=$1 i k got=
   i=$("${K[@]}" -n $NS get restdefinition $RD -o json | jq '[.spec.resource.verbsDescription|to_entries[]|select(.value.action=="findby")|.key]|if length==1 then .[0] else error("expected one findby verb") end') || { ifail "  INSTRUMENT FAILED: cannot find the findby verb index of $RD"; return 1; }
-  before=$(podset)
   "${K[@]}" -n $NS patch restdefinition $RD --type=json -p "[{\"op\":\"replace\",\"path\":\"/spec/resource/verbsDescription/$i/pagination/pageNumber/response/header/absentMeans\",\"value\":\"$val\"}]" >/dev/null || { ifail "  INSTRUMENT FAILED: patch of absentMeans=$val refused"; return 1; }
-  echo "  [$(ts)] patched findby verb #$i to absentMeans: $val; RD reads back: $(absent_of $RD)"
-  local k after=
-  for k in $(seq 1 30); do after=$(podset); [ -n "$after" ] && [ "$after" != "$before" ] && break; sleep 10; done
-  if [ "$after" != "$before" ]; then echo "  controller pod set changed after the patch: yes"
-  else echo "  controller pod set changed after the patch: NO (waiting a further 90 s for a live reload)"; sleep 90; fi
-  "${K[@]}" -n $NS rollout status deploy/$DEP --timeout=5m >/dev/null || ifail "  INSTRUMENT FAILED: controller rollout after the patch did not complete"
-  for k in $(seq 1 30); do [ "$("${K[@]}" -n $NS get restdefinition $RD -o json | jq -r '[.status.conditions[]?|select(.type=="Ready")][0].status')" = True ] && break; sleep 10; done
-  sleep 20; }
+  for k in $(seq 1 12); do got=$(absent_of $RD); [ "$got" = "$val" ] && break; sleep 10; done
+  echo "  [$(ts)] patched findby verb #$i to absentMeans: $val; RD reads back: $got"
+  [ "$got" = "$val" ] || ifail "  INSTRUMENT FAILED: the RD did not read back absentMeans $val after the patch (got $got)"
+  for k in $(seq 1 30); do [ "$("${K[@]}" -n $NS get restdefinition $RD -o json | jq -r '[.status.conditions[]?|select(.type=="Ready")][0].status')" = True ] && break; sleep 10; done; }
 setabsent indeterminate
 ctl_val=$(absent_of $RD)
 check "CTL0 the RD in the cluster reads back absentMeans indeterminate (got $ctl_val)" eq "$ctl_val" indeterminate
 
-applycr pl-a-ctl single-ctl pl/s2; applycr pl-b-ctl multi-b-ctl pl/m001; applycr pl-c-ctl multi-c-ctl pl/absent
-warnev pl-a-ctl 300 || echo "  [$(ts)] pl-a-ctl: no Warning event after 300 s"
+applycr pl-a-ctl single-ctl pl/s2; applycr pl-a0-ctl single-a0-ctl pl/absent; applycr pl-b-ctl multi-b-ctl pl/m001; applycr pl-c-ctl multi-c-ctl pl/absent
+waitnum pl-a-ctl 300 || echo "  [$(ts)] pl-a-ctl: no status.number after 300 s"
+warnev pl-a0-ctl 300 || echo "  [$(ts)] pl-a0-ctl: no Warning event after 300 s"
 waitnum pl-b-ctl 300 || echo "  [$(ts)] pl-b-ctl: no status.number after 300 s"
 waitnum pl-c-ctl 300 || echo "  [$(ts)] pl-c-ctl: no status.number after 300 s"
-sleep 60
-for cr in pl-a-ctl pl-b-ctl pl-c-ctl; do echo "  $cr: status.number=$(crnum $cr) Ready=$(readyof $cr)"; done
-"${K[@]}" -n $NS get $PR pl-a-ctl -o json | jq -r '.status.conditions[]?|"    condition \(.type)=\(.status)/\(.reason // "-"): \((.message // "")|gsub("\n";" ")|.[0:300])"'
-"${K[@]}" -n $NS get events --field-selector involvedObject.name=pl-a-ctl -o json > "$OUT/events-pl-a-ctl.json" 2>"$OUT/events-pl-a-ctl.err"
-if ! jq -e '.items|type=="array"' "$OUT/events-pl-a-ctl.json" >/dev/null 2>&1; then ifail "  INSTRUMENT FAILED: events-pl-a-ctl.json unreadable"; fi
-jq -r '.items[]? | "    event \(.type) \(.reason) x\(.count // 1): \(.message|gsub("\n";" ")|.[0:300])"' "$OUT/events-pl-a-ctl.json"
-nwev=$(jq '[.items[]?|select(.type=="Warning")]|length' "$OUT/events-pl-a-ctl.json" 2>/dev/null || echo 0)
-rd_a=$(readyof pl-a-ctl)
-na2=$(crnum pl-a-ctl); nb2=$(crnum pl-b-ctl); nc2=$(crnum pl-c-ctl)
+# dwell for A0': no POST may appear over a window longer than one resync of the controller. rest-dynamic-controller resyncs every
+# 3 minutes (REST_CONTROLLER_RESYNC_INTERVAL default 180 s) and caps its error retry at 90 s (the figures hack/floor-runtime.sh
+# waits on), so 200 s here, after the CR has existed for several minutes already, covers a full resync.
+sleep 200
+for cr in pl-a-ctl pl-a0-ctl pl-b-ctl pl-c-ctl; do echo "  $cr: status.number=$(crnum $cr) Ready=$(readyof $cr)"; done
+"${K[@]}" -n $NS get $PR pl-a0-ctl -o json | jq -r '.status.conditions[]?|"    condition \(.type)=\(.status)/\(.reason // "-"): \((.message // "")|gsub("\n";" ")|.[0:300])"'
+"${K[@]}" -n $NS get events --field-selector involvedObject.name=pl-a0-ctl -o json > "$OUT/events-pl-a0-ctl.json" 2>"$OUT/events-pl-a0-ctl.err"
+if ! jq -e '.items|type=="array"' "$OUT/events-pl-a0-ctl.json" >/dev/null 2>&1; then ifail "  INSTRUMENT FAILED: events-pl-a0-ctl.json unreadable: $(head -c 200 "$OUT/events-pl-a0-ctl.err")"; fi
+jq -r '.items[]? | "    event \(.type) \(.reason) x\(.count // 1): \(.message|gsub("\n";" ")|.[0:300])"' "$OUT/events-pl-a0-ctl.json"
+nwev=$(jq '[.items[]?|select(.type=="Warning")]|length' "$OUT/events-pl-a0-ctl.json" 2>"$OUT/events-jq.err") || { ifail "  INSTRUMENT FAILED: jq on the events failed: $(head -c 200 "$OUT/events-jq.err")"; nwev=0; }
+ncreated=$(jq '[.items[]?|select(.reason|test("^Created"))]|length' "$OUT/events-pl-a0-ctl.json" 2>"$OUT/events-jq.err") || { ifail "  INSTRUMENT FAILED: jq on the events failed: $(head -c 200 "$OUT/events-jq.err")"; ncreated=-1; }
+rd_a0=$(readyof pl-a0-ctl)
+na2=$(crnum pl-a-ctl); nb2=$(crnum pl-b-ctl); nc2=$(crnum pl-c-ctl); na02=$(crnum pl-a0-ctl)
 fakelog ctl
-echo "  fake listing GETs: single-ctl $(nlist single-ctl any ctl), multi-b-ctl $(nlist multi-b-ctl any ctl), multi-c-ctl $(nlist multi-c-ctl any ctl)"
+echo "  fake listing GETs: single-ctl $(nlist single-ctl any ctl), single-a0-ctl $(nlist single-a0-ctl any ctl), multi-b-ctl $(nlist multi-b-ctl any ctl), multi-c-ctl $(nlist multi-c-ctl any ctl)"
 
-echo; echo "---- A': single page, no Link header, absentMeans indeterminate: not adopted, no POST, surfaced"
-check "A'1 pl-a-ctl was NOT adopted (status.number '$na2' must be empty)" eq "$na2" ""
-check "A'2 zero POSTs for pl/s2 on repo single-ctl (got $(nposts single-ctl pl/s2 ctl))" eq "$(nposts single-ctl pl/s2 ctl)" 0
-check "A'3 >= 1 listing GET reached the fake for repo single-ctl (got $(nlist single-ctl any ctl)), all without a Link header (none=$(nlink single-ctl none ctl))" \
+echo; echo "---- A-ctl: single page, no Link header, target PRESENT, absentMeans indeterminate: still adopted"
+# The match short-circuit invariant: upstream WalkPaginated runs the predicate on each page and returns the match at once ("we
+# do not continue pagination once a match is found"); the end signal, and so absentMeans, is consulted only on a page with NO
+# match. A present target is therefore adopted under either absentMeans value.
+check "A-ctl1 pl-a-ctl adopted the existing PR (status.number 2 for head pl/s2)" eq "$na2" 2
+check "A-ctl2 zero POSTs for pl/s2 on repo single-ctl (got $(nposts single-ctl pl/s2 ctl))" eq "$(nposts single-ctl pl/s2 ctl)" 0
+check "A-ctl3 >= 1 listing GET reached the fake for repo single-ctl (got $(nlist single-ctl any ctl)), all without a Link header (none=$(nlink single-ctl none ctl))" \
   bash -c '[ "$1" -ge 1 ] && [ "$1" = "$2" ]' _ "$(nlist single-ctl any ctl)" "$(nlink single-ctl none ctl)"
-check "A'4 Ready is not True (got $rd_a)" bash -c 'case "$1" in True/*) exit 1;; esac; exit 0' _ "$rd_a"
-check "A'5 the runtime surfaced it with a Warning event ($nwev; reason(s): $(jq -r '[.items[]?|select(.type=="Warning")|.reason]|unique|join(",")' "$OUT/events-pl-a-ctl.json" 2>/dev/null))" ge1 "$nwev"
+
+echo; echo "---- A0': single page, no Link header, target ABSENT, absentMeans indeterminate: no create, surfaced"
+check "A0'1 zero POSTs for pl/absent on repo single-a0-ctl over the window (got $(nposts single-a0-ctl pl/absent ctl)) and pl-a0-ctl has no status.number ('$na02')" \
+  bash -c '[ "$1" = 0 ] && [ -z "$2" ]' _ "$(nposts single-a0-ctl pl/absent ctl)" "$na02"
+check "A0'2 >= 1 listing GET reached the fake for repo single-a0-ctl (got $(nlist single-a0-ctl any ctl)), so zero POSTs is not a stalled loop; page 2 requested: $(nlist single-a0-ctl 2 ctl)" ge1 "$(nlist single-a0-ctl any ctl)"
+check "A0'3 Ready is not True (got $rd_a0)" bash -c 'case "$1" in True/*) exit 1;; esac; exit 0' _ "$rd_a0"
+check "A0'4 the runtime surfaced it with a Warning event ($nwev; reason(s): $(jq -r '[.items[]?|select(.type=="Warning")|.reason]|unique|join(",")' "$OUT/events-pl-a0-ctl.json" 2>/dev/null))" ge1 "$nwev"
+check "A0'5 no event is a create (events with a reason starting Created: $ncreated)" eq "$ncreated" 0
 
 echo; echo "---- B': multi page with Link, absentMeans indeterminate: identical to B"
 check "B'1 pl-b-ctl adopted the PR on page 2 (status.number 1)" eq "$nb2" 1
@@ -311,7 +356,7 @@ echo; echo "---- C': absent from both pages, absentMeans indeterminate: identica
 check "C'1 exactly 1 POST for pl/absent on repo multi-c-ctl (got $(nposts multi-c-ctl pl/absent ctl))" eq "$(nposts multi-c-ctl pl/absent ctl)" 1
 check "C'2 pages 1 and 2 were both requested BEFORE that POST" pages_before_post multi-c-ctl pl/absent ctl
 check "C'3 pl-c-ctl has status.number 106 (got '$nc2')" eq "$nc2" 106
-for cr in pl-a-ctl pl-b-ctl pl-c-ctl; do dropcr $cr; done
+for cr in pl-a-ctl pl-a0-ctl pl-b-ctl pl-c-ctl; do dropcr $cr; done
 
 # ---- restore, and prove it
 echo; echo "[$(ts)] ===== restore absentMeans: lastPage ====="

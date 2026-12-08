@@ -44,9 +44,9 @@ intermediary that strips `Link` from page 1 of a multi-page collection would mak
   guard would fail installs that run without that permission. The pre-upgrade check in the upgrading runbook reads the live CRD instead.
 - **New validation layer `pagelink`** in `hack/oasgen-validate/` ([oasgen-validation](./oasgen-validation.md)): a fake GitHub that
   sends `Link` the way GitHub does, the `PullRequest` RestDefinition from the checkout, single page without `Link`, a 105-PR walk
-  with the PR on page 2, an absent PR (both pages, one POST), a read of all 33 RestDefinitions for `PageNumberWithoutEndSignal`, and
-  a control phase with `absentMeans: indeterminate` showing that the single-page lookup then stops while the multi-page verdicts stay
-  the same. Not yet run: it needs oasgen-provider 1.14.0, which was not published when this was written.
+  with the PR on page 2, an absent PR (both pages, one POST), a single page with the target absent (one create), a read of all 33 RestDefinitions for `PageNumberWithoutEndSignal`, and
+  a control phase with `absentMeans: indeterminate`: a single page with the target present is still adopted (a match ends the walk
+  before the end signal is read), a single page with the target absent is not created, and the multi-page verdicts stay the same. Not yet run: it needs oasgen-provider 1.14.0, which was not published when this was written.
 - **The pull-request run of `oasgen-validate` now uses the chart's floor**, read from `Chart.yaml`, instead of a fixed 1.11.0.
 
 The entries below that say "short page" are history.
