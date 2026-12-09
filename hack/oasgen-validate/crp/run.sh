@@ -24,7 +24,7 @@
 #        (no spec change). INFO: whether external-create-succeeded was written and whether the stamp remained.
 #   C1a/b the control never gets the stamp and never reports, and did reach Ready=True (and the fake created its key).
 # usage: run.sh <oasgen-provider version> --context kind-<name> [--root <repo root>] [--out <dir>]
-# Takes about 80 to 95 minutes. Exit 0 only if every expectation passes and no instrument failed. Output ends with a RESULT line.
+# Takes about 70 minutes (67 on a GitHub runner). Exit 0 only if every expectation passes and no instrument failed. Output ends with a RESULT line.
 set -uo pipefail
 export LC_ALL=C
 has(){ /usr/bin/grep "$@" >/dev/null; }

@@ -11,6 +11,20 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-09 — CreateRefusedPersistently measured against its annotation clock (oasgen-validate `crp` layer)
+
+Docs: the `Terminal Ready reasons` table and bullet said the one-hour period is anchored on Ready's `lastTransitionTime` and that
+upstream only plans an annotation. Both were wrong for every supported version: `krateo.io/create-refused-since` shipped in
+oasgen-provider 0.96.0 (oasgen-provider#940) and is written once at the first refused create, never rewritten or cleared. New
+`crp` layer in `oasgen-validate` (fake vendor, kind, no credential), run on the chart floor 1.14.0 in GitHub CI (run
+48192874932, 11 of 11 expectations pass; the other five layers also pass): the annotation appears at the first refused POST and
+never changes (378 samples); a `DeployKey` refused with 422 reported `CreateRefusedPersistently` 3706 s after it, after 129
+refused POSTs; a 300 s listing outage on a `PullRequest` (Ready `Unknown`/`ObserveFailed`) did not move the clock, and its report
+arrived 3706 s after the annotation; once the vendor accepted the create the `DeployKey` was `Ready=True` after 20 s with no spec
+change, `krateo.io/external-create-succeeded` was written and the annotation remained; a control `DeployKey` never got either.
+The 1.8.7 figure (3721 s) measured the wrong clock and is marked superseded. `CorrelationTokenMissing` stays not measured.
+Refs krateo-blueprints/github-provider-kog#188.
+
 ## 2026-12-08 — Paginated findbys end on GitHub's `Link` header; the floor moves to oasgen-provider 1.14.0
 
 `Collaborator`, `PullRequest` and `UserRepository` walk their findby with `pagination.type: pageNumber`, `pageSize: 100`,

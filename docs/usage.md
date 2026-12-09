@@ -993,7 +993,7 @@ descriptions above are from their source.
 | `SpecChangeOutsideCompareScope` | Editing, after creation, a field the controller does not compare: `Issue` `issue_field_values`; `PullRequest` `sort`/`direction`; `Repository` `custom_properties` | Revert the edit (the CR returns to `Ready=True`) | `Issue` `issue_field_values`: yes (kind, 2026-12-06). `PullRequest` `sort`/`direction`: no, reported as `SpecChangeOutsideCompareScope` (measured on 1.8.2 only); `Repository` `custom_properties`: yes (kind, 1.11.0, 2026-12-07) |
 | `SpecChangeNoUpdateVerb` | Editing a spec field of `DeployKey` or `RepoDeployment` that the controller does not compare | Revert the edit | yes, `DeployKey` `spec.title` and `RepoDeployment` `spec.description`, 1.8.6 and 1.8.7 (kind, 2026-12-06) |
 | `CorrelationTokenMissing` | Not described here beyond the release's terminal semantics | Not measured | No |
-| `CreateRefusedPersistently` | Every create of the CR answered with a refusal (a `DeployKey` create answered 422) for one hour of wall-clock time (upstream's `DefaultCreateRefusalReportAfter`) | Per upstream, it clears when the vendor starts accepting the create, with no spec change; not measured here | yes, `DeployKey`, 1.8.7 (kind, 2026-12-06): reported 3721 s after Ready's `lastTransitionTime` (see below) |
+| `CreateRefusedPersistently` | Every create of the CR answered with a refusal (a 400, 401, 404 or 422; for example a `DeployKey` create answered 422) for one hour, counted from the annotation `krateo.io/create-refused-since` that the controller writes at the first refused create (upstream's `DefaultCreateRefusalReportAfter`) | It clears when the vendor accepts the create, with no spec change; the CR returns to `Ready=True` (the annotation stays, see below) | yes, `DeployKey` and `PullRequest`, oasgen-provider 1.14.0 (GitHub CI, kind, fake vendor, 2026-12-09, run 48192874932): reported 3706 s after the annotation, cleared 20 s after the vendor accepted (see below) |
 
 Measured by this repo (kind, in-cluster fake vendor, 2026-12-06), identical on oasgen-provider 1.8.6 and 1.8.7:
 - `Issue` `issue_field_values` edited after creation reports `Ready=False`/`SpecChangeOutsideCompareScope`; nothing is
@@ -1003,14 +1003,26 @@ Measured by this repo (kind, in-cluster fake vendor, 2026-12-06), identical on o
   within 1 s; it held for 300 s with nothing sent to GitHub; reverting the edit returned the CR to `Ready=True`.
 - `kubectl wait --for=condition=Ready --timeout=120s` on a CR held in `SpecChangeNoUpdateVerb` ran to its 120 s timeout
   (exit 1) on both versions, for `DeployKey` and `RepoDeployment`.
-- `CreateRefusedPersistently` measured on oasgen-provider 1.8.7 (kind, fake vendor, 2026-12-06): a `DeployKey` whose every
-  create was answered 422 reported `CreateRefusedPersistently` 3721 s after its Ready condition's `lastTransitionTime`
-  (upstream's threshold is one hour of wall-clock refusal, `DefaultCreateRefusalReportAfter`). There were 130 create attempts
-  before it appeared, and retries continued after it (2 in the next 60 s). There was no `Ready=Unknown` during the window,
-  and `lastTransitionTime` stayed constant. The earlier 20-minute non-result is superseded. Caveat: per upstream, the hour is
-  anchored on Ready's `lastTransitionTime`, so any `Ready=Unknown` (an observe error) restarts it; upstream plans to anchor it
-  on a write-once annotation instead. How to clear it: per upstream, it clears when the vendor starts accepting the create,
-  with no spec change; that is not measured here.
+- `CreateRefusedPersistently` measured on oasgen-provider 1.14.0 (GitHub CI, kind, in-cluster fake vendor, 2026-12-09, workflow
+  run 48192874932, the `crp` layer of `oasgen-validate`, 11 of 11 expectations pass). The hour is anchored on the annotation
+  `krateo.io/create-refused-since` (RFC3339, one-second resolution), not on Ready's `lastTransitionTime`. The annotation is
+  written by the first refused create, once: its value equals the time of the first refused POST in the vendor's log to
+  within the one-second rounding (0.4 s), and it never changed or disappeared in 378 samples taken every 10 s over the whole
+  run, including after the vendor started accepting. A `DeployKey` whose every create was answered 422 reported
+  `CreateRefusedPersistently` 3706 s after the annotation (never before 3600 s), after 129 refused create POSTs; the
+  controller retries on every resync, so the report lands up to a resync after the hour. An observe error does not move the
+  clock: a `PullRequest` refused the same way had its findby listing answered 500 for about 300 s from 1200 s after its
+  annotation (13 listing 500s served; Ready went `Unknown`/`ObserveFailed`, 18 samples), the annotation stayed the same, and the
+  report still arrived 3706 s after the annotation, not an hour after the `Unknown`. A `DeployKey` has no findby, so only a
+  findby kind (`PullRequest`) can have an observe error. Clearing: once the fake accepted the create (201) the `DeployKey`
+  was `Ready=True` after 20 s with `metadata.generation` unchanged (no spec change), and the controller wrote
+  `krateo.io/external-create-succeeded` (3708 s after the annotation); `krateo.io/create-refused-since` remained, because
+  nothing clears it, and a later success stamp makes it historical. A control `DeployKey` whose creates were accepted from
+  the start never received the annotation and never reported the reason. The earlier 1.8.7 measurement (3721 s after Ready's
+  `lastTransitionTime`, 130 attempts) was taken against the wrong clock and is superseded: the annotation shipped in
+  oasgen-provider 0.96.0, so it applies to every supported version (>= 1.14.0). Caveat from upstream's source, not measured here:
+  an unparsable annotation reads as "not yet", and a CR that was already `Ready=False` for another reason before its creates
+  failed is still timed from the annotation, which starts at the first refused create.
 - `CorrelationTokenMissing` was not measured.
 
 Deleting and recreating the CR does not clear the state safely for these kinds:

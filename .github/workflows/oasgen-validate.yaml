@@ -30,7 +30,7 @@ jobs:
   validate:
     name: validate (${{ matrix.layer }})
     runs-on: ubuntu-latest
-    # crp waits out a real one-hour clock (about 80 to 95 minutes in all); the other layers take 16 to 36
+    # crp waits out a real one-hour clock (about 70 minutes in all); the other layers take 16 to 36
     timeout-minutes: ${{ matrix.layer == 'crp' && 130 || 90 }}
     strategy:
       fail-fast: false
