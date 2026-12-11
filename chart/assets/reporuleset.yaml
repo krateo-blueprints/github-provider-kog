@@ -53,6 +53,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Ruleset'
+    # GitHub's list operation, used only as the findby route (rd-reporuleset.yaml). It declares no
+    # query parameter on purpose: page and per_page are set on the URL by the paginator, and
+    # includes_parents is pinned by the verb's static `queries`. oasgen merges the parameters of
+    # EVERY verb into the spec, so a declared one would become a spec field.
+    # The items are ruleset SUMMARIES (no `rules`, no `conditions`): enough to match on `name`.
+    get:
+      summary: Get all repository rulesets
+      operationId: repos/get-repo-rulesets
+      parameters:
+        - $ref: '#/components/parameters/owner'
+        - $ref: '#/components/parameters/repo'
+      responses:
+        '200':
+          description: Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Ruleset'
   # ruleset_id is assigned by GitHub on create. It is excluded from the spec and bound from
   # status.id by requestFieldMapping (see rd-reporuleset.yaml).
   #

@@ -391,6 +391,19 @@ exceptions:
   fields:
   - includes_parents
   reason: '`includes_parents` could only make the observe read someone else''s (an org''s) ruleset. chart/assets/reporuleset.yaml'
+- row: 27b
+  category: C
+  kind: RepoRuleset
+  method: GET
+  path: /repos/{owner}/{repo}/rulesets
+  deviation: query-dropped
+  fields:
+  - includes_parents
+  - page
+  - per_page
+  - targets
+  reason: >-
+    The findby list. oasgen merges a query parameter declared on any verb into the spec, so a declared one would become a spec field an author could set. `includes_parents` is pinned to false by the verb's static `queries` (its default, true, also lists the organization's rulesets, so a name match could adopt one the organization owns), `page` and `per_page` are set on the URL by the paginator, and `targets` filters on a mutable property of the target, so a value that disagrees with the ruleset's current target would hide it from findby (oasgen-provider#1090). chart/assets/reporuleset.yaml, chart/templates/rd-reporuleset.yaml
 - row: 21a
   category: C
   kind: PullRequest
