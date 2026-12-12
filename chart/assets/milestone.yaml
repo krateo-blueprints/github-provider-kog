@@ -77,6 +77,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Milestone'
+    # FINDBY. A milestone's number is assigned by GitHub and reaches the CR only through the create
+    # response, and every other observe route below is addressed by it. If the create succeeds at
+    # GitHub and the status write is lost, no route can be built and recovery re-enters create.
+    # This list is the route addressed by a SPEC field instead: `title`, which GitHub keeps unique
+    # per repository (a duplicate create was refused, docs/log.md 2026-11-14, #676).
+    #
+    # Only owner and repo are declared. The list also takes state, sort, direction, per_page and
+    # page, and they are left out on purpose (hack/oas-adherence-exceptions.yaml): oasgen merges
+    # the parameters of every verb into the spec, so a declared one would become a spec field, and
+    # `state` is already a spec field here (the create body's open/closed). `state=all` is pinned by
+    # the verb's static `queries` in rd-milestone.yaml, and the paginator sets page and per_page.
+    get:
+      summary: List milestones
+      operationId: issues/list-milestones
+      parameters:
+        - $ref: '#/components/parameters/owner'
+        - $ref: '#/components/parameters/repo'
+      responses:
+        '200':
+          description: Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Milestone'
   # milestone_number is assigned by GitHub on create — the same server-assigned-id shape as
   # PullRequest's pull_number. It is excluded from the spec and sourced from status.number by
   # the requestFieldMapping in rd-milestone.yaml; declared as a string because that is the form

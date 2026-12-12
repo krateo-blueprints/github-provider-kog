@@ -247,6 +247,23 @@ exceptions:
   fields:
   - archived
   reason: GET does not return it, so it could never be reconciled. chart/assets/label.yaml
+- row: new
+  category: C
+  kind: Milestone
+  method: GET
+  path: /repos/{owner}/{repo}/milestones
+  deviation: query-dropped
+  fields:
+  - direction
+  - page
+  - per_page
+  - sort
+  - state
+  reason: A query parameter declared on the findby list operation becomes a spec field (oasgen merges parameters
+    from every verb into the spec), so an author could set a filter that makes findby miss the object it is looking
+    for, and observe would then re-create it. `state` is also already a spec field (the create body's open/closed),
+    and the findby pins state=all as a static query. The paginator sets page/per_page on the URL itself.
+    chart/assets/milestone.yaml, rd-milestone.yaml
 - row: '17'
   category: B
   kind: Milestone
