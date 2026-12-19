@@ -40,8 +40,10 @@ typed by `values.schema.json`, whose only knob is the scalar `resourceGroup`
 ## The generated `github.krateo.io` kinds
 
 oasgen-provider watches the **33** `RestDefinition`s and generates the CRDs below under
-`resourceGroup` (default `github.krateo.io`, group version `v1alpha1`), auto-deploying a
-`rest-dynamic-controller` per kind. Every resource CR carries a `spec.configurationRef`
+`resourceGroup` (default `github.krateo.io`). The resource kinds are served at group version
+`v2022-11-28`, which oasgen takes from each OpenAPI spec's `info.version` (every file in
+`chart/assets/` sets `2022-11-28`); only the `<Kind>Configuration` kinds are `v1alpha1`. oasgen
+auto-deploys a `rest-dynamic-controller` per kind. Every resource CR carries a `spec.configurationRef`
 (added by oasgen from the OpenAPI `securityScheme`) naming the `<Kind>Configuration` that
 holds its token wiring.
 

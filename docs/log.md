@@ -11,6 +11,14 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-19 — Docs: resource kinds are served at `github.krateo.io/v2022-11-28`, not `v1alpha1`
+
+Docs only. `api.md` said the generated kinds use group version `v1alpha1`, and six `usage.md` examples (`Repository`, `Team`,
+`RepoRuleset`, `ActionsVariableRepo`, `Issue`, `CustomProperty`) carried `apiVersion: github.krateo.io/v1alpha1`, which a
+cluster does not serve for those kinds. oasgen-provider takes the CRD version from the OpenAPI `info.version`, and every file in
+`chart/assets/` sets `2022-11-28`; CI run 50429007548 (oasgen 1.16.0) logged `CR version v2022-11-28`, read from the live
+`PullRequest` CRD. Only the `<Kind>Configuration` kinds are `v1alpha1`, which is unchanged. `chart/samples/` was already correct.
+
 ## 2026-12-09 — CreateRefusedPersistently measured against its annotation clock (oasgen-validate `crp` layer)
 
 Docs: the `Terminal Ready reasons` table and bullet said the one-hour period is anchored on Ready's `lastTransitionTime` and that
