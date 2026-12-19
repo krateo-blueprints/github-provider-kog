@@ -147,7 +147,7 @@ and get/update (`GET`/`PATCH /repos/{org}/{name}`) go straight to
 `api.github.com`. See `chart/samples/test-repository.yaml`:
 
 ```yaml
-apiVersion: github.krateo.io/v1alpha1
+apiVersion: github.krateo.io/v2022-11-28
 kind: Repository
 metadata:
   name: test-demo-destination
@@ -364,7 +364,7 @@ declares it a set, and its order does not matter on oasgen-provider 0.62.0 or la
 | `OrgMembership` | a user's membership of the organization | — |
 
 ```yaml
-apiVersion: github.krateo.io/v1alpha1
+apiVersion: github.krateo.io/v2022-11-28
 kind: Team
 metadata:
   name: test-platform-engineering
@@ -416,7 +416,7 @@ $ kubectl get teams.github.krateo.io test-platform-engineering -n krateo-system 
 | `Autolink` | a ticket-reference → URL rule | `Repository` |
 
 ```yaml
-apiVersion: github.krateo.io/v1alpha1
+apiVersion: github.krateo.io/v2022-11-28
 kind: RepoRuleset
 metadata:
   name: test-demo-protect-main
@@ -573,7 +573,7 @@ spec:
 | `Workflow` | the enabled state of a committed workflow file | the file committed in the repository |
 
 ```yaml
-apiVersion: github.krateo.io/v1alpha1
+apiVersion: github.krateo.io/v2022-11-28
 kind: ActionsVariableRepo
 metadata:
   name: test-demo-registry-var
@@ -646,7 +646,7 @@ spec:
 | `RepoDeployment` | an immutable deployment record | `Repository` (+ `Environment` if the target is gated) |
 
 ```yaml
-apiVersion: github.krateo.io/v1alpha1
+apiVersion: github.krateo.io/v2022-11-28
 kind: Issue
 metadata:
   name: test-demo-issue
@@ -836,7 +836,7 @@ spec:
 | `AutomatedSecurityFixes` | Dependabot security updates on a repository | `Repository` |
 
 ```yaml
-apiVersion: github.krateo.io/v1alpha1
+apiVersion: github.krateo.io/v2022-11-28
 kind: CustomProperty
 metadata:
   name: test-demo-tier
