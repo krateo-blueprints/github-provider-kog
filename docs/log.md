@@ -11,6 +11,17 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-20 — CI layer `cpv`: is a changed `RepoCustomPropertyValue` put back?
+
+New `oasgen-validate` layer, the eighth (`hack/oasgen-validate/cpv`, `run.sh` plus `fake.py`). It measures what the design says
+but nothing had measured: compareScope `updatable` plus a findby by `property_name` over the unpaged listing should put back a
+value changed on GitHub with one `PATCH`, put back a value unset on GitHub (absent from the listing) with one `PATCH`, and leave a
+different property that no CR owns alone, because GitHub's `PATCH` merges. Earlier measurements covered the CRD shape, order, case
+and delete only. The fake follows the live measurements (set properties only in the listing, `multi_select` values sorted, merge,
+`null` unsets, 422 `Unexpected property`) and has a test-only admin endpoint outside `/repos`, marked in its log, so an out-of-band
+change is never counted as the controller's `PATCH`. 30 expectations, counts printed; `docs/oasgen-validation.md` lists them and
+`docs/usage.md` cites the layer.
+
 ## 2026-12-20 — New kind `RepoTopics`: the topic set of one repository
 
 Kind count 33 to 34. One CR per repository holds the repository's complete topic set (spec `owner`, `repo`, `names`). GitHub has
