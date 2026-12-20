@@ -7,7 +7,7 @@
 # multi-page result rel="next"+rel="last" before the last page and only rel="prev"+rel="first" on it. No real GitHub, no real
 # credential: the Secret holds the literal dummy-not-a-credential. Each case has its own repository (its own data and counts).
 #
-# The chart is installed with ALL kinds (33 RestDefinitions, one controller pod each) because part D reads every RD.
+# The chart is installed with ALL kinds (34 RestDefinitions, one controller pod each) because part D reads every RD.
 #
 # Expectations, as EXPECT lines:
 #   A  single page    the fake holds 3 PRs and sends NO Link header; a CR for an existing head/base is adopted (status.number set),
@@ -17,8 +17,8 @@
 #   B  multi page     105 PRs; page 1 (per_page=100) carries rel="next"+rel="last", page 2 carries only rel="prev"+rel="first"; a CR whose
 #                     PR sits on page 2 is adopted with zero POSTs; the fake saw page=1 AND page=2 requested (>= 1 each).
 #   C  absent         a head/base on neither page: both pages are requested BEFORE exactly ONE POST (status.number = 106).
-#   D  every RD       for all 33 RDs, status.schemaWarnings has no entry with code PageNumberWithoutEndSignal (the code is read, never
-#                     message text); all 33 are Ready (so a warning could have been written); the 3 RDs read back absentMeans lastPage
+#   D  every RD       for all 34 RDs, status.schemaWarnings has no entry with code PageNumberWithoutEndSignal (the code is read, never
+#                     message text); all 34 are Ready (so a warning could have been written); the 3 RDs read back absentMeans lastPage
 #                     from the cluster and exactly those 3 carry a pageNumber response. schemaWarnings items are STRINGS ("[Code] ..." or
 #                     "validation error [Code] at ..."); the code is the leading bracketed token, nothing else in a message is matched.
 #                     Positive control: a copy of the PullRequest RD WITHOUT a response block does get that code, so the instrument can
@@ -78,7 +78,7 @@ H=(helm --kube-context "$CTX")
 RD=github-provider-kog-pullrequest; DEP=$RD-controller; PR=pullrequests.github.krateo.io
 FAKEURL=http://fake.krateo-system.svc.cluster.local:8080
 OWNER=fakeorg
-NKINDS=33
+NKINDS=34
 ts(){ date -u +%FT%TZ; }
 W=
 rm -f "$OUT/expect.txt" "$OUT/instrument-failed.txt"
@@ -255,7 +255,7 @@ check "C2 pages 1 and 2 were both requested BEFORE that POST" pages_before_post 
 check "C3 pl-c has status.number 106 after the create (got '$nc')" eq "$nc" 106
 for cr in pl-a pl-a0 pl-b pl-c; do dropcr $cr; done
 
-# ---- D: all 33 RDs
+# ---- D: all 34 RDs
 echo; echo "[$(ts)] ===== D: schemaWarnings and absentMeans on all RestDefinitions ====="
 "${K[@]}" -n $NS get restdefinitions -o json > "$OUT/restdefinitions.json" 2>"$OUT/restdefinitions.err"
 if ! jq -e '.items|type=="array"' "$OUT/restdefinitions.json" >/dev/null 2>&1; then ifail "  INSTRUMENT FAILED: restdefinitions.json unreadable ($(head -c 200 "$OUT/restdefinitions.err"))"

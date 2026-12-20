@@ -1,0 +1,102 @@
+openapi: 3.0.3
+info:
+  version: 2022-11-28
+  title: GitHub v3 REST API - Repository topics
+servers:
+  - url: https://api.github.com
+paths:
+  # The whole topic set of one repository. GitHub has ONE write: PUT replaces the entire set, so
+  # create, update and delete (names: []) are all that same PUT, and the repository is the key,
+  # carried in the path (spec.owner / spec.repo). Repository create and update bodies have no
+  # topics field.
+  "/repos/{owner}/{repo}/topics":
+    put:
+      summary: Replace all repository topics
+      operationId: repos/replace-all-topics
+      parameters:
+        - $ref: '#/components/parameters/owner'
+        - $ref: '#/components/parameters/repo'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                names:
+                  type: array
+                  description: >-
+                    The complete set of topics of the repository. A set: the order is not kept, GitHub
+                    returns the names in an order of its own choosing. Admission refuses everything
+                    GitHub would rewrite or refuse, so that the CR and GitHub can agree: lowercase
+                    letters, digits and hyphens only, a letter or digit first, at most 50 characters
+                    each, at most 20 names, no duplicates, at least one name (a CR that wants no topics
+                    is a deleted CR; deleting it clears every topic).
+                  # uniqueItems on scalar items is the marker oasgen reads (SetTypedArrayPaths, from
+                  # the UPDATE verb's body): the drift comparison treats `names` as a set, so the
+                  # order GitHub returns is not drift. crdgen turns it into x-kubernetes-list-type: set,
+                  # which the API server enforces (duplicates refused). Structural CRD schemas reject
+                  # uniqueItems: true itself, so the marker never reaches the CRD in that spelling.
+                  uniqueItems: true
+                  # Narrower than GitHub's OAS, which declares none of these three. Measured against
+                  # GitHub on a throwaway repository, 2026-12-20: names are lowercased (Beta-Upper is
+                  # stored as beta-upper) and de-duplicated; GitHub answers 422 for more than 20
+                  # topics, more than 50 characters, an underscore, or a leading hyphen; a digit first,
+                  # 50 characters and 20 topics are accepted.
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: string
+                    pattern: '^[a-z0-9][a-z0-9-]{0,49}$'
+              required:
+                - names
+      responses:
+        '200':
+          description: Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Topic'
+    get:
+      summary: Get all repository topics
+      operationId: repos/get-all-topics
+      parameters:
+        - $ref: '#/components/parameters/owner'
+        - $ref: '#/components/parameters/repo'
+      responses:
+        '200':
+          description: Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Topic'
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+  parameters:
+    owner:
+      name: owner
+      in: path
+      required: true
+      schema:
+        type: string
+    repo:
+      name: repo
+      in: path
+      required: true
+      schema:
+        type: string
+  schemas:
+    Topic:
+      type: object
+      properties:
+        names:
+          type: array
+          items:
+            type: string
+      required:
+        - names
+security:
+  - accessToken: []

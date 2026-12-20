@@ -1,7 +1,7 @@
 ---
 type: Usage
 title: github-provider-kog — usage
-description: How to run the provider — install it as a Krateo component, provision the GitHub token Secret and one Configuration CR per kind (all 33 may share a single name), create the destination repository with Repository, drive the other 32 kinds group by group (access, repository configuration, CI/CD, work tracking, governance), and verify the generated CRDs and controllers. The chart ships no runtime component of its own.
+description: How to run the provider — install it as a Krateo component, provision the GitHub token Secret and one Configuration CR per kind (all 34 may share a single name), create the destination repository with Repository, drive the other 33 kinds group by group (access, repository configuration, CI/CD, work tracking, governance), and verify the generated CRDs and controllers. The chart ships no runtime component of its own.
 resource: oci://ghcr.io/krateo-blueprints/charts/github-provider-kog
 tags: [krateo, install, oasgen-provider, github]
 timestamp: 2026-09-09T00:00:00Z
@@ -20,11 +20,11 @@ Before that the floor was 0.52.0, which adds `RestDefinition.spec.serverURL`, wh
 (below it the field would be dropped silently and requests would reach api.github.com). Before
 that the floor was 0.38.0, where the `GitRef` pattern admission guard reaches the generated CRD. `GitRef`'s
 create resolves its base sha with `dependentLookups`, a primitive that landed in 0.36.0.
-26 of 33 kinds also set `compareScope: updatable`, a value
+27 of 34 kinds also set `compareScope: updatable`, a value
 `RestDefinition` CRDs below 0.23.0 reject on apply so their kinds never appear — the
 earlier floor, now subsumed by 1.14.0.
 
-Nothing else is required. The chart renders 33 ConfigMaps and 33 RestDefinitions and
+Nothing else is required. The chart renders 34 ConfigMaps and 34 RestDefinitions and
 nothing more: there is no Deployment, no Service and no image of its own to pull. Every
 verb of every kind is a native call to `api.github.com`, made by the
 rest-dynamic-controller oasgen-provider generates.
@@ -72,7 +72,7 @@ A classic token needs `repo`; a fine-grained token needs the organization permis
 token scoped for one repository's settings drives those kinds and fails on `Repository`
 alone.
 
-The 33 kinds spread the same way: a single PAT can drive the whole chart, but the rights
+The 34 kinds spread the same way: a single PAT can drive the whole chart, but the rights
 it needs grow with the groups you actually use.
 
 | kinds | what the token must be allowed to do | classic scope |
@@ -105,13 +105,13 @@ scoped to a single repository.
 
 Then one Configuration per kind. They may all share a name — the kind is implied by the
 resource that references it — which is why `chart/samples/configurations.yaml` ships 32
-of the 33 under the same `github-blueprints-config` — all but `UserRepository`, whose
+of the 34 under the same `github-blueprints-config` — all but `UserRepository`, whose
 repositories are created in the token's own account, so it gets its own Configuration
 carrying the intended user's token:
 
 ```yaml
 apiVersion: github.krateo.io/v1alpha1
-kind: RepositoryConfiguration    # one of 33: TeamConfiguration, RepoRulesetConfiguration,
+kind: RepositoryConfiguration    # one of 34: TeamConfiguration, RepoRulesetConfiguration,
                                  # LabelConfiguration, EnvironmentConfiguration,
                                  # CustomPropertyConfiguration, …
 metadata:
@@ -142,7 +142,7 @@ is created and stored by an operator, never handled by the browser or snowplow.
 ## Create the destination repository
 
 `Repository` creates the repo every other repository-scoped kind then configures, so it
-comes **first**. Like all 33 kinds it is fully native: create (`POST /orgs/{org}/repos`)
+comes **first**. Like all 34 kinds it is fully native: create (`POST /orgs/{org}/repos`)
 and get/update (`GET`/`PATCH /repos/{org}/{name}`) go straight to
 `api.github.com`. See `chart/samples/test-repository.yaml`:
 
@@ -330,11 +330,11 @@ and lifts `sha`/`html_url` to the root with `responseTransform`s, and drops a st
 on create with `requestTransform: del(.sha)` — the `status.sha` the update and delete
 bodies need is auto-populated, so no pre-call read is required.
 
-What is left in the chart is 33 native kinds and no runtime component at all.
+What is left in the chart is 34 native kinds and no runtime component at all.
 
-## The other 32 kinds
+## The other 33 kinds
 
-`Repository` creates the destination; the other 32 kinds cover the rest of a repository's
+`Repository` creates the destination; the other 33 kinds cover the rest of a repository's
 and an organization's configuration. They share a shape — reference a
 `<Kind>Configuration`, name the target with GitHub's own path parameters (`owner`/`repo`,
 or `org`), set the fields, apply — and every verb of every one of them is native
@@ -832,6 +832,7 @@ spec:
 |---|---|---|
 | `CustomProperty` | an org custom-property definition | — |
 | `RepoCustomPropertyValue` | one org custom property on one repository | `Repository`, `CustomProperty` |
+| `RepoTopics` | the whole topic set of one repository | `Repository` |
 | `CodeSecurityConfig` | an org code-security baseline | — |
 | `AutomatedSecurityFixes` | Dependabot security updates on a repository | `Repository` |
 
@@ -965,6 +966,70 @@ that the fix takes effect with no chart change.
 Not measured: a property whose `values_editable_by` is `org_actors` written with a repository-only token, and a `required`
 property (which applies to every repository of the organization).
 
+#### `RepoTopics` — the topic set of one repository
+
+A `RepoTopics` CR holds the **complete** topic set of one repository: **one CR per repository** (spec `owner`, `repo`,
+`names`). Apply it **after** the `Repository` it names. GitHub has a single write, `PUT /repos/{owner}/{repo}/topics`, which
+replaces the whole set, so create, update and delete are that one call; the `Repository` kinds carry no topics field.
+
+```yaml
+apiVersion: github.krateo.io/v2022-11-28
+kind: RepoTopics
+metadata:
+  name: test-demo-destination-topics
+  namespace: krateo-system
+spec:
+  configurationRef:
+    name: github-blueprints-config
+  owner: krateo-blueprints
+  repo: demo-destination
+  names:          # a set: any order
+    - platform
+    - krateo
+    - kubernetes
+```
+
+The CR owns the whole set: a topic added on GitHub is removed again at the next resync, and a topic removed on GitHub is put
+back. To manage a repository's topics from several places, do not use this kind.
+
+What admission accepts, so that the CR and GitHub can agree. Each rule is there because GitHub would otherwise rewrite the
+value (the CR would then differ from GitHub for ever) or refuse it (the controller would retry for ever). All measured
+against GitHub on a throwaway repository, 2026-12-20:
+
+| Rule on `names` | why |
+|---|---|
+| each item matches `^[a-z0-9][a-z0-9-]{0,49}$` | GitHub lowercases (`Beta-Upper` is stored as `beta-upper`); answers 422 for an underscore, for a leading hyphen and for more than 50 characters; a leading digit and exactly 50 characters are accepted |
+| at most 20 items | GitHub answers 422 for 21; 20 are accepted |
+| no duplicates (`uniqueItems`) | GitHub de-duplicates (`dup, dup, solo` is stored as `dup, solo`), so a duplicate would read as drift |
+| at least one item (`minItems: 1`) | a repository with no topics answers 200 `{"names":[]}`, which this kind reads as absent. A CR that wants no topics is a deleted CR |
+
+How it behaves:
+
+- **The order of `names` does not matter.** GitHub chooses the order of the names it returns: it is not the order of the
+  `PUT` and not always alphabetical (a set sent in two orders came back as `aardvark, kubernetes, kog-probe-aa1-unique,
+  kog-probe-zq7-unique` both times, while `GET /repos` listed the same set alphabetically). The asset declares
+  `names` with `uniqueItems: true` on scalar items, which oasgen reads from the update verb's body and compares as a set
+  (oasgen-provider 1.14.0 and 1.17.0, `collectSetTypedArrayPaths`), and which the CRD carries as `x-kubernetes-list-type:
+  set`. Without it the array would be compared position by position and the CR would `PUT` again at every resync
+  ([oasgen-provider#617](https://github.com/krateo-platformops/oasgen-provider/issues/617)). `status.names` shows the
+  order GitHub returned.
+- **No identifiers.** The repository is the key and is in the path, like `AutomatedSecurityFixes`. Two CRs for one
+  repository are a user error: each `PUT` replaces the other's set.
+- **Absence is an empty list.** An existing repository with no topics answers `200 {"names":[]}`, never 404, so the `get`
+  verb's `notFoundBody` is `(.names | length) == 0`. A repository that does not exist answers 404.
+- **Delete clears every topic.** GitHub has no DELETE; deleting the CR sends `PUT {"names": []}`. To keep the topics on
+  GitHub, annotate the CR `krateo.io/deletion-policy: orphan` before deleting it (see
+  [Keeping a repository when its CR is deleted](#keeping-a-repository-when-its-cr-is-deleted)).
+- **GitHub's own limits are the CR's limits.** The vendor description declares no pattern, no `minItems` and no `maxItems`;
+  these are narrower on purpose and recorded in the asset. A topic GitHub would accept but this pattern refuses (none was
+  found) would have to be set on GitHub.
+
+The CI layer `topics` (`hack/oasgen-validate/topics`, a fake GitHub that returns the names in a different order from the
+`PUT`) checks the single `PUT` at create, the absence of further `PUT`s over several resyncs, the restore after an
+out-of-band removal, an update, the clearing `PUT` at delete, and the six admission refusals
+([oasgen-validation](./oasgen-validation.md)).
+property (which applies to every repository of the organization).
+
 ## Held Ready reasons (classified terminal)
 
 `CorrelationTokenMissing`, `SpecChangeNoUpdateVerb`, `SpecChangeOutsideCompareScope` and `CreateRefusedPersistently` are
@@ -1044,7 +1109,7 @@ Revert the edit to clear `SpecChangeOutsideCompareScope` / `SpecChangeNoUpdateVe
 
 ```console
 $ # oasgen should generate a CRD per kind, plus a <Kind>Configuration CRD for each
-$ kubectl get crd | grep -c github.krateo.io     # 66 = 33 kinds + 33 Configurations
+$ kubectl get crd | grep -c github.krateo.io     # 68 = 34 kinds + 34 Configurations
 $ kubectl get restdefinitions.ogen.krateo.io -n krateo-system
 $ # and a rest-dynamic-controller Deployment per kind it has reconciled
 $ kubectl get deploy -n krateo-system \
@@ -1052,7 +1117,7 @@ $ kubectl get deploy -n krateo-system \
 ```
 
 Every Deployment that shows up there was generated by oasgen-provider, because the chart
-ships none of its own: the release renders 33 ConfigMaps and 33 RestDefinitions and
+ships none of its own: the release renders 34 ConfigMaps and 34 RestDefinitions and
 nothing else.
 
 Four RestDefinitions carry `SchemaWarnings` Warning events (and `status.schemaWarnings`) on
@@ -1403,7 +1468,7 @@ it is released within 10 s with the event, as for a readable credential.
 To trace what a kind's controller does against GitHub, set the opt-in
 `krateo.io/connector-verbose: "true"` annotation on a single CR and read that kind's own
 controller's logs. There is one log to check per kind and no second place to look: with all
-33 kinds native, nothing sits in front of them. The annotation works only on the CR being
+34 kinds native, nothing sits in front of them. The annotation works only on the CR being
 reconciled: the controller reads it from that object, so setting it on a RestDefinition does
 nothing (oasgen-provider#552).
 

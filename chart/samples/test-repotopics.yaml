@@ -1,0 +1,27 @@
+# The complete topic set of one repository. One CR per repository.
+#
+# `names` is a SET: write the topics in any order. GitHub returns them in an order of its own and
+# the provider compares them as a set, so the order never counts as drift. Admission refuses what
+# GitHub would rewrite or refuse: lowercase letters, digits and hyphens only (a letter or digit
+# first), at most 50 characters each, at most 20 names, no duplicates, at least one name.
+#
+# The CR is the WHOLE set: topics added to the repository on GitHub are removed on the next
+# reconcile, because the update is a PUT that replaces the set.
+#
+# Deleting this CR REMOVES EVERY TOPIC of the repository (GitHub has no delete; the provider sends
+# an empty list). To keep the topics on GitHub, annotate the CR before deleting it:
+#   krateo.io/deletion-policy: orphan
+apiVersion: github.krateo.io/v2022-11-28
+kind: RepoTopics
+metadata:
+  name: test-demo-destination-topics
+  namespace: krateo-system
+spec:
+  configurationRef:
+    name: github-blueprints-config
+  owner: krateo-blueprints
+  repo: demo-destination
+  names:
+    - platform
+    - krateo
+    - kubernetes

@@ -1,7 +1,7 @@
 ---
 type: ExampleIndex
 title: github-provider-kog — examples
-description: Index of the runnable examples — the Repository CR that creates the destination repository every repository-scoped sample configures, and the sample CR for each of the 33 kinds under chart/samples/, grouped by area with the order each group must be applied in.
+description: Index of the runnable examples — the Repository CR that creates the destination repository every repository-scoped sample configures, and the sample CR for each of the 34 kinds under chart/samples/, grouped by area with the order each group must be applied in.
 resource: oci://ghcr.io/krateo-blueprints/charts/github-provider-kog
 tags: [examples, github, samples]
 timestamp: 2026-09-09T00:00:00Z
@@ -50,7 +50,7 @@ bringing it back natively took is recorded in [design-gitref](./design-gitref.md
 ## The sample CRs, by group
 
 The chart ships one sample per kind — `chart/samples/test-<kind>.yaml`, lower-cased —
-covering the other 32 kinds as well. Each carries its gotchas in a
+covering the other 33 kinds as well. Each carries its gotchas in a
 header comment, and every one of them
 names the `krateo-blueprints` org and a `demo-destination` repository. Edit those first
 and work in a **scratch org**: several kinds delete the real thing when their CR is
@@ -74,7 +74,7 @@ allowed to do does differ by group — the per-group rights table is in
 [usage](./usage.md), which also works each group's fields and gotchas through.
 
 ```console
-$ kubectl apply -f chart/samples/configurations.yaml    # all 33; 32 share one name (UserRepository has its own)
+$ kubectl apply -f chart/samples/configurations.yaml    # all 34; 33 share one name (UserRepository has its own)
 ```
 
 ### Access
@@ -193,6 +193,7 @@ GitHub has no update endpoint for one.
 |---|---|
 | `test-customproperty.yaml` | the org-wide `service-tier` property, required on every repository |
 | `test-repocustompropertyvalue.yaml` | `service-tier: tier-1` on `demo-destination` (apply after `test-customproperty.yaml`) |
+| `test-repotopics.yaml` | the topic set `platform`, `krateo`, `kubernetes` on `demo-destination` (deleting the CR clears every topic) |
 | `test-codesecurityconfig.yaml` | the `krateo-baseline` code-security configuration |
 | `test-automatedsecurityfixes.yaml` | Dependabot security updates on `demo-destination` |
 
