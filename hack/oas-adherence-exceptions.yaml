@@ -1243,6 +1243,34 @@ exceptions:
   - property_name
   reason: GitHub requires property_name inside each list item; here it is the identifier of the CR and is required on
     the flat body. chart/assets/repocustompropertyvalue.yaml
+- row: new
+  category: A
+  kind: RepoTopics
+  method: GET
+  path: /repos/{owner}/{repo}/topics
+  deviation: query-dropped
+  fields:
+  - page
+  - per_page
+  reason: oasgen merges the query parameters of every verb into the spec, so a declared page or per_page would become a
+    spec field, and a CR that set page=2 would make the observe GET return an empty list, which this kind reads as
+    absent, so the controller would PUT the set again on every resync. A repository holds at most 20 topics and GitHub
+    returns up to 30 per page by default, so the one unparameterised response is the complete set.
+    chart/assets/repotopics.yaml
+- row: new
+  category: B
+  kind: RepoTopics
+  method: PUT
+  path: /repos/{owner}/{repo}/topics
+  deviation: unique-added
+  fields:
+  - names
+  reason: 'GitHub keeps a repository''s topics as a set and chooses the order of the names it returns: measured against
+    GitHub on a throwaway repository, 2026-12-20, a GET returned [aardvark, kubernetes, kog-probe-aa1-unique,
+    kog-probe-zq7-unique] for one set PUT in two different orders, and it is neither the PUT order nor always
+    alphabetical. Without the declaration the list is compared positionally and PUT again on every resync
+    (oasgen-provider#617); with it oasgen compares `names` as a set (SetTypedArrayPaths, present at 1.14.0 and 1.17.0)
+    and the CRD carries x-kubernetes-list-type: set, so the API server refuses duplicates. chart/assets/repotopics.yaml'
 defaults:
 - kind: Autolink
   method: POST

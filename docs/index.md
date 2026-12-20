@@ -1,7 +1,7 @@
 ---
 type: Component
 title: github-provider-kog — index
-description: The map of the github-provider-kog doc bundle — a Krateo KOG provider that exposes 33 GitHub resources (repository, access, repository configuration, CI/CD, work tracking, governance) as github.krateo.io Kubernetes kinds via oasgen-provider.
+description: The map of the github-provider-kog doc bundle — a Krateo KOG provider that exposes 34 GitHub resources (repository, access, repository configuration, CI/CD, work tracking, governance) as github.krateo.io Kubernetes kinds via oasgen-provider.
 resource: oci://ghcr.io/krateo-blueprints/charts/github-provider-kog
 tags: [krateo, kog, oasgen-provider, github, blueprint-authoring]
 timestamp: 2026-09-09T00:00:00Z
@@ -11,7 +11,7 @@ timestamp: 2026-09-09T00:00:00Z
 
 github-provider-kog is a Krateo **KOG** (Krateo OpenAPI Generation) provider,
 built on [`oasgen-provider`](https://github.com/krateo-platformops/oasgen-provider),
-that exposes **33 GitHub REST resources** as Kubernetes kinds under the
+that exposes **34 GitHub REST resources** as Kubernetes kinds under the
 `github.krateo.io` group.
 
 It started as the in-cluster git transport for **Krateo portal blueprint authoring** —
@@ -39,19 +39,19 @@ itself.
 | **Repository configuration** | `RepoWebhook`, `OrgWebhook`, `DeployKey`, `Environment`, `RepoRuleset`, `OrgRuleset`, `Autolink`, `BranchProtection` |
 | **CI/CD** | `ActionsVariableRepo`, `ActionsVariableOrg`, `EnvironmentVariable`, `RunnerGroup`, `DeploymentBranchPolicy`, `Workflow` |
 | **Work tracking** | `Label`, `Milestone`, `Issue`, `PullRequest`, `Release`, `RepoDeployment`, `RepoContent` |
-| **Governance** | `CustomProperty`, `RepoCustomPropertyValue`, `CodeSecurityConfig`, `AutomatedSecurityFixes` |
+| **Governance** | `CustomProperty`, `RepoCustomPropertyValue`, `RepoTopics`, `CodeSecurityConfig`, `AutomatedSecurityFixes` |
 
 Four facts hold across the whole set:
 
-- **All 33 are installed by default.** Each RestDefinition runs one controller pod whether
+- **All 34 are installed by default.** Each RestDefinition runs one controller pod whether
   or not a CR of its kind exists, so `kinds` lets an install choose which ones render
   ([configuration](./configuration.md)).
-- **Every one of the 33 is native**, calling `api.github.com` directly. The chart renders
-  33 ConfigMaps + 33 RestDefinitions and ships **no runtime component** — no Deployment,
+- **Every one of the 34 is native**, calling `api.github.com` directly. The chart renders
+  34 ConfigMaps + 34 RestDefinitions and ships **no runtime component** — no Deployment,
   no Service, no image, no proxy ([overview](./overview.md)).
 - **One PAT can drive the whole chart.** Every kind gets its own `<Kind>Configuration`
   auth kind, but they may all share one name — `chart/samples/configurations.yaml`
-  ships 32 of 33 under `github-blueprints-config` (`UserRepository` creates repos in the
+  ships 33 of 34 under `github-blueprints-config` (`UserRepository` creates repos in the
   token's own account, so it gets its own). The rights that token needs do differ by kind
   ([usage](./usage.md)).
 - **Case-insensitive adoption (`Collaborator` login, `UserRepository` name) needs oasgen-provider ≥ 1.5.0.** Below it a strict client refuses the two RestDefinitions, and a non-strict install drops the field so the match stays exact ([configuration](./configuration.md)).
@@ -59,7 +59,7 @@ Four facts hold across the whole set:
   Earlier floors are subsumed: 0.52.0 adds `RestDefinition.spec.serverURL`, which `githubBaseUrl` sets for GitHub Enterprise; 0.38.0 is where the `GitRef` pattern
   admission guard reaches the generated CRD; `GitRef`'s create resolves its base sha with
   a dependent-lookup chain that landed in 0.36.0; the
-  `compareScope: updatable` that 26 of 33 declare needs ≥ 0.23.0, now subsumed.
+  `compareScope: updatable` that 27 of 34 declare needs ≥ 0.23.0, now subsumed.
 
 Two GitHub surfaces are deliberately absent: Actions/Dependabot/Codespaces **secrets**,
 which need a client-side LibSodium sealed box no RestDefinition can compute, and
@@ -69,9 +69,9 @@ covered.
 
 ## The bundle (start here)
 
-- [overview](./overview.md) — what the 33 kinds cover, how oasgen-provider turns the
+- [overview](./overview.md) — what the 34 kinds cover, how oasgen-provider turns the
   chart into live CRDs and controllers, how each kind decides drift (`compareScope`),
-  what keeps all 33 native, what the git-write kinds were and which have returned, and
+  what keeps all 34 native, what the git-write kinds were and which have returned, and
   where the coverage stops.
 - [usage](./usage.md) — install as a Krateo component, provision the token and
   Configuration CRs, drive the kinds, and verify.
@@ -81,7 +81,7 @@ covered.
   pre-roll immutable-field gate (oasgen-provider #290) and the `PullRequest`
   `identifiers` `[number]`→`[head, base]` migration — pause the composition-rendered
   CRs, delete+recreate the CRD, re-adopt via `findby`.
-- [api](./api.md) — the generated CRDs (the 33 resource kinds + their
+- [api](./api.md) — the generated CRDs (the 34 resource kinds + their
   `<Kind>Configuration`) and the CompositionDefinition the CDC derives from
   `values.schema.json`.
 - [design-repocontent](./design-repocontent.md),
@@ -96,13 +96,13 @@ covered.
 
 ## Layout
 
-- `chart/` — the only first-class chart, and now the whole of what is shipped. It ships 33
+- `chart/` — the only first-class chart, and now the whole of what is shipped. It ships 34
   `RestDefinition`s (`ogen.krateo.io/v1alpha1`), the trimmed OpenAPI 3.0 spec each
   references (as a `ConfigMap`, copied in verbatim by `.Files.Get` — no kind needs a
   `tpl` pass), and `values.schema.json`. No `Deployment`, no `Service`, no image.
-- `chart/assets/` — the 33 trimmed OpenAPI specs, one per kind
+- `chart/assets/` — the 34 trimmed OpenAPI specs, one per kind
   (`repository.yaml`, `team.yaml`, `branchprotection.yaml`, and 29 more).
-- `chart/samples/` — the full `<Kind>Configuration` set (`configurations.yaml`, all 33)
+- `chart/samples/` — the full `<Kind>Configuration` set (`configurations.yaml`, all 34)
   and one test CR per kind.
 - `docs/design-*.md` — one restoration design per git-write kind that left with the
   plugin, so what the deleted plugin did survives the deletion.

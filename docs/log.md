@@ -11,6 +11,39 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-20 — New kind `RepoTopics`: the topic set of one repository
+
+Kind count 33 to 34. One CR per repository holds the repository's complete topic set (spec `owner`, `repo`, `names`). GitHub has
+one write, `PUT /repos/{owner}/{repo}/topics`, which replaces the whole set (`names` required; repository create and update
+bodies have no topics field), so create and update are that `PUT`, observe is a `get` on the same path, and delete is the same
+`PUT` with `names: []` through a `requestTransform` (deleting the CR clears every topic; `krateo.io/deletion-policy: orphan` is
+the opt-out). No identifiers (the repository is the key, in the path, like `AutomatedSecurityFixes`); `status.names` shows what
+GitHub holds. `compareScope: updatable`.
+
+Measured against GitHub on a throwaway repository, 2026-12-20: a repository with no topics answers 200 `{"names":[]}`, never 404,
+so absence is a `notFoundBody` (`(.names | length) == 0`) and `names` needs `minItems: 1` (a CR that wants no topics is a deleted
+CR). GitHub lowercases (`Beta-Upper` is stored as `beta-upper`), de-duplicates (`dup, dup, solo` is stored as `dup, solo`) and
+answers 422 for more than 20 topics, more than 50 characters, an underscore and a leading hyphen; a leading digit, 50 characters
+and 20 topics are accepted. The asset therefore admits only `^[a-z0-9][a-z0-9-]{0,49}$`, at most 20, no duplicates, at least
+one: anything else would be rewritten (the CR would differ from GitHub for ever) or refused (retried for ever). GitHub's own
+description declares none of these limits.
+
+The order GitHub returns is its own: for one set `PUT` in two different orders a `GET` returned `aardvark, kubernetes,
+kog-probe-aa1-unique, kog-probe-zq7-unique` both times, while `GET /repos` listed the same set alphabetically. A positional
+comparison would `PUT` again at every resync (oasgen-provider#617, open for non-set arrays). The marker oasgen reads is
+`uniqueItems: true` on an array of scalar items in the **update verb's request body** (`collectSetTypedArrayPaths` in
+`go/rest-dynamic-controller/internal/tools/client/clienttools.go`, called through `SetTypedArrayPaths` from `restResources.go`; the
+same code at tags 1.14.0 and 1.17.0). crdgen renders it as `x-kubernetes-list-type: set` (a structural schema refuses
+`uniqueItems: true` itself), which the API server enforces, so duplicates are refused at admission without a CEL rule. It is
+present at the floor, so the floor stays at oasgen-provider 1.14.0. Read from the source at both tags; the new `topics` layer of
+`oasgen-validate` (fake GitHub that returns the names reverse-sorted, lowercases and de-duplicates) measures it in CI at the floor.
+
+The CRD plural is `repotopics` (the kind name ends in `s`, as `AutomatedSecurityFixes` does: `automatedsecurityfixes`); it
+collides with no Kubernetes built-in. Two exception rows registered in `hack/oas-adherence-exceptions.yaml`: the dropped `page`
+and `per_page` query parameters of the `get` (a spec field `page` would make a CR read an empty page as absent), and
+`unique-added` on `names`. The pattern, `minItems` and `maxItems` are not compared by the adherence check and are recorded in the
+asset and in `docs/usage.md`.
+
 ## 2026-12-19 — Docs: resource kinds are served at `github.krateo.io/v2022-11-28`, not `v1alpha1`
 
 Docs only. `api.md` said the generated kinds use group version `v1alpha1`, and six `usage.md` examples (`Repository`, `Team`,

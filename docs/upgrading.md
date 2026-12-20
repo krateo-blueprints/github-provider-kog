@@ -22,6 +22,30 @@ is destroyed. But the new shape never takes until you perform the migration belo
 > arriving owned). Same ordering, same gates, same halt triggers on both; the shape differences are called
 > out inline. Both are now on installer build 0.3.473 at `identifiers: [head, base]`.
 
+## Upgrading to the release after 0.24.0: the new kind `RepoTopics`
+
+The release after 0.24.0 adds one kind, `RepoTopics` (the whole topic set of one repository). It is purely additive: one more
+`RestDefinition` and ConfigMap, so one more controller pod (35 with the default `kinds`), and a `RepoTopicsConfiguration` kind
+that oasgen-provider generates. **There is no floor change**: the set comparison it relies on (`uniqueItems: true` on scalar
+items, read from the update verb's body by `SetTypedArrayPaths`) is in oasgen-provider 1.14.0, the floor, and unchanged in
+1.17.0 (read from the source at both tags; the `topics` layer of `oasgen-validate` measures it at the floor in CI). Nothing
+that exists is changed, so a plain `helm upgrade` is enough and the pre-roll immutable-field gate finds nothing new.
+
+What to do for the kind itself:
+
+- A release that sets `kinds` explicitly renders `RepoTopics` only if you add it to the list. An empty `kinds` (the default)
+  renders it.
+- The config chart (`config-chart/`) carries only the `Repository` and `PullRequest` Configurations and is unchanged. A
+  `RepoTopicsConfiguration` is applied like the other 33 (`chart/samples/configurations.yaml` has the new entry).
+- **Before creating a `RepoTopics` CR for a repository that already has topics, list them** (`GET /repos/{owner}/{repo}/topics`)
+  **and put every one in `names`.** The CR is the whole set: the first write replaces what is there, so a topic left out of the
+  CR is removed from the repository. After that, a topic added on GitHub is removed again at the next resync.
+- **Deleting a `RepoTopics` CR removes every topic of the repository** (GitHub has no DELETE; the kind sends `PUT` with an
+  empty list). Annotate the CR `krateo.io/deletion-policy: orphan` first to keep them. Deleting a composition that renders
+  `RepoTopics` deletes the CR, so the same applies.
+- A repository with no topics cannot be declared: `names` needs at least one item, because an empty set reads as absent. Delete
+  the CR to clear the topics.
+
 ## Upgrading to the next release: oasgen-provider 1.14.0 first (or in the same edit)
 
 The next release declares `krateo.io/requires-oasgen-provider: ">= 1.14.0"` (0.23.0 declared `>= 1.8.6`). **Apply the
