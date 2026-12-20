@@ -173,6 +173,9 @@ rdy(){ "${K[@]}" -n $NS get $CRD "$1" -o json 2>/dev/null | jq -r '[.status.cond
 wait_val(){ # <property> <want compact JSON> <seconds>; echoes yes|no
   local end=$(( $(date +%s) + $3 )) got
   while [ "$(date +%s)" -lt "$end" ]; do got=$(pval "$1"); [ "$got" = "$2" ] && { echo yes; return; }; sleep 10; done; echo no; }
+wait_ready(){ # <cr> <seconds>; echoes the last Ready status. Ready lags the write by one observe (the CR is Ready=False while the value is absent or differs).
+  local end=$(( $(date +%s) + $2 )) r=-
+  while [ "$(date +%s)" -lt "$end" ]; do r=$(rdy "$1"); [ "$r" = True ] && break; sleep 10; done; echo "$r"; }
 geq2(){ [ "$1" != MISSING ] && [ "$1" -ge "$2" ] && echo PASS || echo FAIL; }
 body_of(){ jq -cn --arg p "$1" --argjson v "$2" '{properties:[{property_name:$p,value:$v}]}'; }
 
@@ -227,18 +230,18 @@ chk E2c "both CRs Ready at the end of the window" "$R1/$R2" True/True
 echo "== E3 out-of-band changes of $TIER"
 ctl _marker/e3start; ctl "_oob/set/$REPO/$TIER/tier-9"
 echo "  after the out-of-band change: $(pval $TIER)"
-Y=$(wait_val $TIER '"tier-1"' 420); ctl _marker/e3end; getlog
-echo "  restored=$Y; PATCHes in e3: $(npatch e3start e3end); last body: $(lastbody e3start e3end)"
+Y=$(wait_val $TIER '"tier-1"' 420); RR=$(wait_ready cpv-tier 420); ctl _marker/e3end; getlog
+echo "  restored=$Y; Ready=$RR; PATCHes in e3: $(npatch e3start e3end); last body: $(lastbody e3start e3end)"
 chk E3a "tier-1 is restored on the fake within 420 s of the out-of-band change" "$Y" yes
 chk E3b "PATCHes in the window for $TIER / in all (one, carrying tier-1: $(lastbody e3start e3end))" "$(npatch_of $TIER e3start e3end)/$(npatch e3start e3end)/$(lastbody e3start e3end)" "1/1/$(body_of $TIER '"tier-1"')"
-chk E3c "cpv-tier Ready after the restore" "$(rdy cpv-tier)" True
+chk E3c "cpv-tier Ready=True after the restore (waited for it, up to 420 s, inside the window)" "$RR" True
 ctl _marker/e3ustart; ctl "_oob/unset/$REPO/$TIER"
 echo "  after the out-of-band unset: $(state $REPO)"
-Y=$(wait_val $TIER '"tier-1"' 420); ctl _marker/e3uend; getlog
-echo "  restored=$Y; PATCHes in e3u: $(npatch e3ustart e3uend); last body: $(lastbody e3ustart e3uend)"
+Y=$(wait_val $TIER '"tier-1"' 420); RR=$(wait_ready cpv-tier 420); ctl _marker/e3uend; getlog
+echo "  restored=$Y; Ready=$RR; PATCHes in e3u: $(npatch e3ustart e3uend); last body: $(lastbody e3ustart e3uend)"
 chk E3d "tier-1 is restored within 420 s of the out-of-band unset (the listing omitted the property)" "$Y" yes
 chk E3e "PATCHes in the window for $TIER / in all (one, carrying tier-1: $(lastbody e3ustart e3uend))" "$(npatch_of $TIER e3ustart e3uend)/$(npatch e3ustart e3uend)/$(lastbody e3ustart e3uend)" "1/1/$(body_of $TIER '"tier-1"')"
-chk E3f "cpv-tier Ready after the restore" "$(rdy cpv-tier)" True
+chk E3f "cpv-tier Ready=True after the restore (waited for it, up to 420 s, inside the window)" "$RR" True
 echo "== E3 hold 380 s"
 ctl _marker/h1start; sleep 380; ctl _marker/h1end; getlog
 chk E3g "PATCHes in the 380 s hold after both restores" "$(npatch h1start h1end)" 0

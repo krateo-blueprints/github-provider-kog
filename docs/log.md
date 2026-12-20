@@ -20,7 +20,7 @@ different property that no CR owns alone, because GitHub's `PATCH` merges. Earli
 and delete only. The fake follows the live measurements (set properties only in the listing, `multi_select` values sorted, merge,
 `null` unsets, 422 `Unexpected property`) and has a test-only admin endpoint outside `/repos`, marked in its log, so an out-of-band
 change is never counted as the controller's `PATCH`. 30 expectations, counts printed; `docs/oasgen-validation.md` lists them and
-`docs/usage.md` cites the layer.
+`docs/usage.md` cites the layer. First CI run: the restore itself passed (28 of 30); the two Ready checks read the condition at the instant the fake saw the `PATCH` and found `False`, because Ready lags the write by one observe, so the layer now waits for Ready=True (up to 420 s, inside the counted window) instead.
 
 ## 2026-12-20 — New kind `RepoTopics`: the topic set of one repository
 
