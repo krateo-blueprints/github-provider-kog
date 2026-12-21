@@ -117,8 +117,8 @@ by default, and `kinds` narrows that to a chosen list.
 
 **Size for one pod per kind, plus one.** Each RestDefinition runs one
 `rest-dynamic-controller` pod, whether or not a CR of its kind exists, and the composition
-adds its own controller pod: 35 pods by default. On krateo-057, 32 controllers run while
-only `Repository` and `PullRequest` have resource CRs. A namespace pod quota counts all of
+adds its own controller pod: 35 pods by default. On one measured cluster, 32 controllers ran while
+only `Repository` and `PullRequest` had resource CRs. A namespace pod quota counts all of
 them, and a controller the quota refuses leaves its kind with a CRD that nothing
 reconciles. With `kinds: [Repository, PullRequest]` the provider needs 3 pods.
 
