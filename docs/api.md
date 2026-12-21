@@ -694,8 +694,8 @@ That is why `chart/samples/configurations.yaml` ships 33 of 34 under the same
 Configuration (`github-user-config`) carries the intended user's token instead. You only need
 the Configuration for the kinds you actually use; the rest are inert. The referenced
 `Secret` is provisioned out-of-band ([usage](./usage.md)). The main chart ships none of
-this. The [config chart](./configuration.md#the-config-chart) ships the two Configurations
-builder publishing needs.
+this. The [config chart](./configuration.md#the-config-chart) ships the Configurations named by its
+`kinds` value: by default the two builder publishing needs.
 
 What that PAT needs differs by kind, and the token must satisfy the union of the kinds in
 use:

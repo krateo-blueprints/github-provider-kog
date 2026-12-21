@@ -203,7 +203,7 @@ what the plugin did for it, and the native `RestDefinition` that replaces it (`R
 
 ## Develop & release
 
-- **Charts** — `chart/` is the provider and `config-chart/` the publishing Configurations;
+- **Charts** — `chart/` is the provider and `config-chart/` the Configurations (by default the two publishing needs; its `kinds` picks others);
   each `values.schema.json` types its values (and is what the CDC derives the component CRD
   from).
 - **Release** — one plain-semver tag (`X.Y.Z`, no `v`) drives `release-oci.yaml`, which
