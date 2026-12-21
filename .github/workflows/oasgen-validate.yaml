@@ -5,7 +5,7 @@ name: oasgen-validate
 #
 #   gh workflow run oasgen-validate.yaml -f oasgen_version=X.Y.Z
 #
-# Seven independent layers, one kind cluster each (hack/oasgen-validate/<layer>/run.sh; docs/oasgen-validation.md).
+# Eight independent layers, one kind cluster each (hack/oasgen-validate/<layer>/run.sh; docs/oasgen-validation.md).
 # No real GitHub and no credential are involved: every layer points githubBaseUrl at a fake served from the cluster
 # and uses the literal dummy-not-a-credential. On a pull request the layers run at the oasgen-provider FLOOR the chart
 # declares (krateo.io/requires-oasgen-provider in chart/Chart.yaml), read at run time so it cannot drift from the chart:
@@ -30,12 +30,12 @@ jobs:
   validate:
     name: validate (${{ matrix.layer }})
     runs-on: ubuntu-latest
-    # crp waits out a real one-hour clock (about 70 minutes in all); topics holds fixed windows of about 40 minutes; the other layers take 16 to 36
+    # crp waits out a real one-hour clock (about 70 minutes in all); topics and cpv hold fixed windows of about 40 to 65 minutes; the other layers take 16 to 36
     timeout-minutes: ${{ matrix.layer == 'crp' && 130 || 90 }}
     strategy:
       fail-fast: false
       matrix:
-        layer: [f901, unans1019, rcverbs, ifv, pagelink, crp, topics]
+        layer: [f901, unans1019, rcverbs, ifv, pagelink, crp, topics, cpv]
     env:
       OASGEN_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.oasgen_version || '' }}
     steps:

@@ -935,6 +935,10 @@ and on oasgen-provider 1.11.0 (kind, fake GitHub):
   nothing. That took 10 s on oasgen-provider 1.8.6 and 173 s on 1.11.0, so it is bounded by one resync interval (about
   3 minutes). While it is absent the CR reports `Ready=False` (reason `Creating`) for one observe, so anything waiting on
   its Ready condition sees a brief flap.
+  The CI layer `cpv` (`hack/oasgen-validate/cpv`, [oasgen-validation](./oasgen-validation.md)) measures the restore against
+  a fake GitHub that behaves as measured: a value changed out of band is put back by exactly one `PATCH`, a value unset out
+  of band by exactly one `PATCH`, an edit of a different property that no CR owns causes none, and nothing is re-sent while
+  the value agrees.
 - **Two CRs for the same repository and property are a user error.** Both report `Ready=True` while the value
   flips between them; nothing in the CRs shows the conflict.
 
