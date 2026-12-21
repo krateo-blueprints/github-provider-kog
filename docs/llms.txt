@@ -43,7 +43,7 @@ chart/values.schema.json: the typed schema the CDC derives the component CRD fro
 chart/templates/configmap-<kind>.yaml: one ConfigMap per kind wrapping chart/assets/<kind>.yaml; all 34 are a plain .Files.Get, copied verbatim — no template action anywhere in the assets
 chart/samples/configurations.yaml: the 34 <Kind>Configuration CRs — 33 share the name github-blueprints-config and one gh-token Secret; UserRepository's is github-user-config with its own gh-user-token, because its repos are created in the token's account (whose PAT needs org repo-create rights for Repository and org admin rights for the org-scoped kinds)
 chart/samples/test-<kind>.yaml: one applyable test CR per kind, with the per-kind caveats in comments
-config-chart/templates/configurations.yaml: the github-provider-kog-config chart — the RepositoryConfiguration and PullRequestConfiguration builder publishing needs, naming a Secret it does not create
+config-chart/templates/configurations.yaml: the github-provider-kog-config chart — one <Kind>Configuration per entry of its `kinds` value (default Repository and PullRequest, the two builder publishing needs), naming a Secret it does not create
 # The destination repository (native, like every other kind):
 chart/templates/rd-repository.yaml: the Repository RestDefinition (all four verbs native; compareScope updatable — DEFENSIVE, not load-bearing: the comparison SKIPS any spec key the observe response omits, so the create-only fields could never have drifted under fullSpec either, and the two scopes should agree today; the in-file comment corrects that earlier claim)
 chart/assets/repository.yaml: the Repository OpenAPI spec (org-scoped create only, auto_init defaults true, path params named org/name)

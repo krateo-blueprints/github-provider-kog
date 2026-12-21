@@ -11,6 +11,18 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-21 — Config chart gains `kinds`
+
+`github-provider-kog-config` rendered a hardcoded `RepositoryConfiguration` and `PullRequestConfiguration`, so a platform team
+that needed a Configuration for another kind (a parent cluster's `CustomPropertyConfiguration` reading its own Secret, a tenant
+child's `RepoCustomPropertyValueConfiguration`) had to write its own chart. It now takes a `kinds` value, the same Kind names as
+the main chart's, and renders one `<Kind>Configuration` per entry with the same metadata and spec. The default
+`[Repository, PullRequest]` renders byte for byte what 0.25.0 renders (`helm template` before and after, `diff` empty).
+`values.schema.json` types `kinds` as an array of the 34 names (`uniqueItems`, `minItems: 1`). `hack/assert-config-chart.py`
+(CI job `config-chart-matches`) now requires that enum to equal the main chart's `kinds` enum, pins the default, and renders every
+kind of the enum. No change to `chart/`, no floor change. Each listed kind must also be served by github-provider-kog's `kinds`
+in the same cluster, because oasgen-provider generates a Configuration CRD only for served kinds.
+
 ## 2026-12-20 — CI layer `cpv`: is a changed `RepoCustomPropertyValue` put back?
 
 New `oasgen-validate` layer, the eighth (`hack/oasgen-validate/cpv`, `run.sh` plus `fake.py`). It measures what the design says

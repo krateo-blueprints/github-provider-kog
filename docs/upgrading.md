@@ -22,6 +22,16 @@ is destroyed. But the new shape never takes until you perform the migration belo
 > arriving owned). Same ordering, same gates, same halt triggers on both; the shape differences are called
 > out inline. Both are now on installer build 0.3.473 at `identifiers: [head, base]`.
 
+## Upgrading to the release after 0.25.0: the config chart gains `kinds`
+
+`github-provider-kog-config` gains a `kinds` value: a list of Kind names, the same names as the main chart's `kinds`, with one
+`<Kind>Configuration` rendered per entry. **The default, `[Repository, PullRequest]`, renders byte for byte what 0.25.0
+renders (same documents, same order), so there is no action needed.** There is no floor change and the main chart is unchanged.
+
+Only if you want more: list the kinds in the config chart's `kinds` (see
+[the config chart](./configuration.md#the-config-chart)), and make sure github-provider-kog's `kinds` in the same cluster
+renders each of them first.
+
 ## Upgrading to the release after 0.24.0: the new kind `RepoTopics`
 
 The release after 0.24.0 adds one kind, `RepoTopics` (the whole topic set of one repository). It is purely additive: one more
@@ -35,7 +45,8 @@ What to do for the kind itself:
 
 - A release that sets `kinds` explicitly renders `RepoTopics` only if you add it to the list. An empty `kinds` (the default)
   renders it.
-- The config chart (`config-chart/`) carries only the `Repository` and `PullRequest` Configurations and is unchanged. A
+- The config chart (`config-chart/`) carries by default only the `Repository` and `PullRequest` Configurations (it gained a
+  `kinds` value in the release after 0.25.0, see below). A
   `RepoTopicsConfiguration` is applied like the other 33 (`chart/samples/configurations.yaml` has the new entry).
 - **Before creating a `RepoTopics` CR for a repository that already has topics, list them** (`GET /repos/{owner}/{repo}/topics`)
   **and put every one in `names`.** The CR is the whole set: the first write replaces what is there, so a topic left out of the

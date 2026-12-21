@@ -84,7 +84,8 @@ As a Krateo component, set it on the composition's spec, for example through the
 
 Builder publishing needs a `RepositoryConfiguration` and a `PullRequestConfiguration` in
 the claim namespace. `github-provider-kog-config` is a second chart that renders those two
-objects, so a fresh install or a child Krateo does not have to apply them by hand.
+objects by default, so a fresh install or a child Krateo does not have to apply them by hand.
+Its `kinds` value renders a `<Kind>Configuration` for other kinds too.
 
 They can't go in the main chart. oasgen-provider generates their CRDs from the
 RestDefinitions after the main chart installs, and a chart that renders a kind with no CRD
@@ -93,9 +94,10 @@ cannot be rendered at all. The config chart therefore installs later, as its own
 | Value | Default | Meaning |
 |---|---|---|
 | `resourceGroup` | `github.krateo.io` | must match the main chart's `resourceGroup` |
-| `configurationName` | `github-blueprints-config` | the name both objects carry, and the name `builder-publish` references by default |
+| `configurationName` | `github-blueprints-config` | the name every object carries, and the name `builder-publish` references by default |
 | `secretName` | `git-provider-credentials` | the Secret holding the token, in the release namespace |
 | `secretKey` | `token` | the key in that Secret holding the token |
+| `kinds` | `[Repository, PullRequest]` | the Kind names to render a `<Kind>Configuration` for, one per entry, with the same metadata and spec; the same 34 names as the main chart's `kinds`, no duplicates, at least one |
 
 - **It holds no credential.** It names the Secret and never creates it. `git-provider`
   defaults to `basic` auth, so a Secret shared with it also needs a `username` key.
@@ -103,11 +105,29 @@ cannot be rendered at all. The config chart therefore installs later, as its own
   the main composition is Ready, which requires every RestDefinition Ready.
   `requiresApiGroups: [github.krateo.io]` holds it when the main chart is switched off, a
   case `deps` skips.
-- **`kinds` must include both.** With `kinds` set, the main chart generates only those
-  kinds. If `Repository` or `PullRequest` is missing, the group is served, both pins pass,
-  and this chart can't render.
+- **Every kind in the config chart's `kinds` must also be rendered by the main chart's
+  `kinds` in the same cluster.** oasgen-provider generates a `<Kind>Configuration` CRD only for
+  a served kind. If a listed kind is not served, the group is served, both pins pass, and this
+  chart can't render. The default needs `Repository` and `PullRequest` served.
+- **The default is unchanged.** `kinds: [Repository, PullRequest]` renders exactly what the
+  chart rendered before `kinds` existed, so an existing install needs no action.
 - **A cluster with these objects applied by hand has them already.** Installing the chart
-  there takes over two existing objects, which hasn't been tried.
+  there takes over existing objects, which hasn't been tried.
+
+Examples. A parent cluster that needs a `CustomPropertyConfiguration` reading its own Secret
+(main chart `kinds` includes `CustomProperty`):
+
+```yaml
+kinds: [CustomProperty]
+secretName: parent-github-token
+```
+
+A tenant child that publishes blueprints and also manages custom property values (main chart
+`kinds` includes all three):
+
+```yaml
+kinds: [Repository, PullRequest, RepoCustomPropertyValue]
+```
 
 ## The RestDefinition mappings
 
