@@ -28,11 +28,14 @@ is destroyed. But the new shape never takes until you perform the migration belo
 properties for repositories in your organization"): `property_name` matches `^[A-Za-z0-9_$#-]+$` and is at most 75 characters;
 `value` and each item of `values` match `^[ !#-~]*$` (printable ASCII except the double quote) and are at most 75 characters.
 A CR that breaks a limit is refused by the API server when it is created or updated, instead of sitting at `Ready=False` while
-GitHub answers 422. **There is no floor change and no action is needed**: the keywords are carried by the oasgen-provider the
+GitHub answers 422. **There is no floor change, and no action is needed unless a CR already breaks a limit** (below): the keywords are carried by the oasgen-provider the
 chart already requires, and the pre-roll immutable-field gate finds nothing new.
 
-A CR stored before the upgrade that breaks a limit would be refused on its next update. None can be in use successfully: GitHub refuses those names and values, so such a CR never
-stored anything and has been at `Ready=False` with a 422 since it was created. Fix its spec, or delete it. An empty string
+A CR stored before the upgrade that breaks a limit is refused on its next update. None can be in use successfully: GitHub
+refuses those names and values, so such a CR never stored anything and has been at `Ready=False` with a 422 since it was
+created. **Fix its spec or delete it before you upgrade.** Afterwards, on Kubernetes older than 1.30, the API server also
+refuses the update that removes its finalizer, so its deletion can hang until the spec is fixed (from Kubernetes' documented
+validation ratcheting, on by default since 1.30; not measured here). An empty string
 `value` is still admitted: whether GitHub stores one is not settled, so the CRD does not forbid it. `CustomProperty` is
 unchanged (see [the log](./log.md)).
 
