@@ -48,6 +48,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: python3 hack/assert-kinds.py .
+      # tag-check is read-only and sends GETs only; its test injects the HTTP function (no network, no server)
+      # and proves that by mutation. It runs here because this job already has Python and no new check name is needed.
+      - run: python3 -I hack/tag-check-test.py
 
   # config-chart/ renders kinds that exist only because oasgen generates them from chart/. The two
   # charts share no code, so only this check notices when they stop agreeing.

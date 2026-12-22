@@ -36,6 +36,7 @@ docs/design-repocontent.md: restoring RepoContent natively (now shipped) — the
 docs/design-pullrequest.md: restoring PullRequest natively (now shipped) — the plugin's single job was flattening head/base on observe; one whole-document responseTransform on the get verb plus compareScope: updatable brings the kind back whole, and fixes the fork case the plugin got wrong
 examples/blueprint-authoring/README.md: the runnable example — the one-time token + <Kind>Configuration wiring, then github.krateo.io CRs applied in order against a scratch repo
 README.md: the repo front door — what it is (the 34 kinds grouped by family, what is deliberately not covered, and the git-write kinds with their design docs — RepoContent, PullRequest and GitRef all returned), install, configure, examples, docs, develop & release
+hack/tag-check.py: read-only check (GET only, standard library) of the key=value custom properties repositories carry on GitHub against an expected JSON file; hack/tag-check-test.py is its offline test (docs/usage.md, "Tags: key=value custom properties")
 # Source (read at the same tag; the docs above are derived from these):
 chart/Chart.yaml: chart metadata; version and appVersion are both the CHART_VERSION placeholder, stamped from the release tag
 chart/values.yaml: the values resourceGroup (the group all 34 generated CRDs land under) and kinds (which kinds render; empty means all), with their rationale
