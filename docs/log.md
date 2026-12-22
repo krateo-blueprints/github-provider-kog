@@ -26,6 +26,17 @@ a limit there would be documentation only; its `allowed_values` and `default_val
 repository. The pattern and length keywords are not compared by `assert-oas-adherence.py`, so there is no exceptions entry (as
 for `RepoTopics`). Also: a comment in `repository.yaml` named a cluster; it now describes it by shape.
 
+## 2026-12-22 — `tag-check`: which tags do repositories really carry?
+
+`hack/tag-check.py` answers "which key=value tags do these repositories carry on GitHub, and are they the expected ones?" for
+any organization and any keys. It sends `GET` only (property definitions, property values, repository list), reads the token
+from `GH_TOKEN` or `GITHUB_TOKEN`, sends it only to the `--api-url` host and refuses redirects and foreign next links. Exit 0 as
+expected, 1 a difference, 2 could not check (403 and 404 on the values list included). `hack/tag-check-test.py` runs offline with
+an injected HTTP function, in the CI job `kinds-selectable` (no new check name). `docs/usage.md` gains a section on tags as
+custom properties: the mapping, GitHub's limits for keys and values, the order, the two token permissions, and a warning that
+tags on a public repository can be read by anyone. No change to `chart/`. Its logic was run once,
+read-only, against a real organization that had no definitions yet; a run that finds real tags is still to come.
+
 ## 2026-12-21 — Config chart gains `kinds`
 
 `github-provider-kog-config` rendered a hardcoded `RepositoryConfiguration` and `PullRequestConfiguration`, so a platform team
