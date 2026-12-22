@@ -11,6 +11,13 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-22 — Docs: what a refused custom property value looks like
+
+`docs/usage.md` said a `RepoCustomPropertyValue` that GitHub refuses is not Ready until its spec is fixed. That holds only for a
+new CR. When a working CR is changed to a refused value, `Ready` stays `True` and only `Synced` turns `False`; GitHub's own sentence
+is in the controller's log, never on the CR. Found in an end-to-end rehearsal with a composition, chart 0.26.0 and oasgen-provider 1.18.0.
+No change to `chart/`.
+
 ## Unreleased — `RepoCustomPropertyValue` refuses names and values GitHub cannot store
 
 GitHub's documentation ("Managing custom properties for repositories in your organization") limits a property name to letters,
