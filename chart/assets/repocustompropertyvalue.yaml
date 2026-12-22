@@ -25,12 +25,25 @@ paths:
                 - rule: "has(self.value) != has(self.values)"
                   message: "set exactly one of value (a string) or values (a list of strings)"
               properties:
+                # Limits from GitHub's documentation, "Managing custom properties for repositories in your
+                # organization" (not in GitHub's OpenAPI description, which declares none): a property name
+                # has only letters, digits and the characters _ - $ # (no spaces) and at most 75 characters;
+                # a value has at most 75 characters, all printable ASCII except the double quote. Admission
+                # refuses what GitHub can never store, so the CR is not left at Ready=False. The value
+                # pattern uses `*`, so an empty string stays admitted: nothing in this repository or in
+                # GitHub's documentation settles whether GitHub stores one. Names are still matched
+                # case-insensitively (identifierComparison: caseFold in the RestDefinition); the pattern
+                # accepts both cases.
                 property_name:
                   type: string
                   description: The name of the property
+                  pattern: '^[A-Za-z0-9_$#-]+$'
+                  maxLength: 75
                 value:
                   type: string
                   description: The value assigned to the property (single-valued properties)
+                  pattern: '^[ !#-~]*$'
+                  maxLength: 75
                 values:
                   type: array
                   description: The values assigned to the property (multi_select properties)
@@ -39,6 +52,8 @@ paths:
                   uniqueItems: true
                   items:
                     type: string
+                    pattern: '^[ !#-~]*$'
+                    maxLength: 75
       responses:
         '204':
           description: No Content when custom property values are successfully created or updated

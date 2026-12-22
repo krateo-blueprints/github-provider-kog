@@ -204,7 +204,7 @@ paths:
                 #
                 # Including it put `name` in the `updatable` compare set, which made renaming a
                 # repository something drift reconciliation would do on its own. Two ways that bit
-                # in production on krateo-057 (2026-09-10):
+                # in production on a shared platform cluster (2026-09-10):
                 #
                 #   GitHub REDIRECTS a renamed repo. `krateo-platformops/krateo-oas` is now
                 #   `krateo-platformops/oas`; the observe GET follows the redirect and reports

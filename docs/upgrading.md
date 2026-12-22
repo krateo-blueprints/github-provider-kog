@@ -22,6 +22,23 @@ is destroyed. But the new shape never takes until you perform the migration belo
 > compositions and the new kinds arriving owned (*the empty cluster*). Same ordering, same gates, same halt
 > triggers on both; the shape differences are called out inline.
 
+## Upgrading to the next release: `RepoCustomPropertyValue` refuses names and values GitHub cannot store
+
+`RepoCustomPropertyValue` now carries GitHub's documented limits in its CRD (source: GitHub's documentation, "Managing custom
+properties for repositories in your organization"): `property_name` matches `^[A-Za-z0-9_$#-]+$` and is at most 75 characters;
+`value` and each item of `values` match `^[ !#-~]*$` (printable ASCII except the double quote) and are at most 75 characters.
+A CR that breaks a limit is refused by the API server when it is created or updated, instead of sitting at `Ready=False` while
+GitHub answers 422. **There is no floor change, and no action is needed unless a CR already breaks a limit** (below): the keywords are carried by the oasgen-provider the
+chart already requires, and the pre-roll immutable-field gate finds nothing new.
+
+A CR stored before the upgrade that breaks a limit is refused on its next update. None can be in use successfully: GitHub
+refuses those names and values, so such a CR never stored anything and has been at `Ready=False` with a 422 since it was
+created. **Fix its spec or delete it before you upgrade.** Afterwards, on Kubernetes older than 1.30, the API server also
+refuses the update that removes its finalizer, so its deletion can hang until the spec is fixed (from Kubernetes' documented
+validation ratcheting, on by default since 1.30; not measured here). An empty string
+`value` is still admitted: whether GitHub stores one is not settled, so the CRD does not forbid it. `CustomProperty` is
+unchanged (see [the log](./log.md)).
+
 ## Upgrading to the release after 0.25.0: the config chart gains `kinds`
 
 `github-provider-kog-config` gains a `kinds` value: a list of Kind names, the same names as the main chart's `kinds`, with one
