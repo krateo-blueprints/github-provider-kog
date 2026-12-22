@@ -1,0 +1,28 @@
+# Set the org-wide service-tier property (defined by test-customproperty.yaml) on one repository.
+# One CR per property per repository.
+#
+# Apply it after the Repository (the repository must exist) and after the CustomProperty that
+# defines the property: GitHub answers 422 "Unexpected property '<name>'" for a name the
+# organization has not defined. Delete the value CRs BEFORE their CustomProperty (see
+# docs/usage.md, "RepoCustomPropertyValue").
+#
+# Set exactly one of `value` (a string, for string, single_select and true_false properties; a
+# true_false value is the string "true" or "false") or `values` (a list of strings, for
+# multi_select properties). GitHub rejects a value outside the property's allowed_values or
+# regular expression with a 422.
+#
+# Deleting this CR UNSETS the property on the repository (it does not touch the organization's
+# definition). To keep the value on GitHub, annotate the CR before deleting it:
+#   krateo.io/deletion-policy: orphan
+apiVersion: github.krateo.io/v2022-11-28
+kind: RepoCustomPropertyValue
+metadata:
+  name: test-demo-service-tier
+  namespace: krateo-system
+spec:
+  configurationRef:
+    name: github-blueprints-config
+  owner: krateo-blueprints
+  repo: demo-destination
+  property_name: service-tier
+  value: tier-1

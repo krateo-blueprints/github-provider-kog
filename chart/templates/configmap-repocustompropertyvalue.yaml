@@ -1,0 +1,12 @@
+{{- if include "github-provider-kog.kindEnabled" (list . "RepoCustomPropertyValue") -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-repocustompropertyvalue
+  namespace: {{ .Release.Namespace }}
+data:
+  # NOT tpl-rendered, like configmap-collaborator. RepoCustomPropertyValue is fully native, so the
+  # asset is copied verbatim and contains no template action.
+  repocustompropertyvalue.yaml: |
+{{ .Files.Get "assets/repocustompropertyvalue.yaml" | indent 4 }}
+{{- end }}

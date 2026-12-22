@@ -76,6 +76,8 @@ paths:
                 allow_squash_merge:
                   type: boolean
                   description: Either `true` to allow squash-merging pull requests, or `false` to prevent squash-merging.
+                # Create-only: not in the update body (PATCH), so editing it later reports
+                # SpecChangeOutsideCompareScope and never reaches GitHub; see docs/usage.md.
                 custom_properties:
                   type: object
                   description: The custom properties for the new repository. The keys are the custom property names, and

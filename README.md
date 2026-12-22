@@ -3,8 +3,8 @@
 ## What is this
 
 A Krateo **KOG** (Krateo OpenAPI Generation) provider, built on
-[`oasgen-provider`](https://github.com/krateo-platformops/oasgen-provider) **≥ 1.8.6**,
-that exposes 32 GitHub REST resources as Kubernetes kinds under the `github.krateo.io`
+[`oasgen-provider`](https://github.com/krateo-platformops/oasgen-provider) **≥ 1.14.0**,
+that exposes 34 GitHub REST resources as Kubernetes kinds under the `github.krateo.io`
 group. Each kind is listed by its create endpoint; get/update/delete sit on the matching
 item path.
 
@@ -66,6 +66,8 @@ item path.
 | Kind | GitHub API | Purpose |
 |------|-----------|---------|
 | `CustomProperty` | `PUT /orgs/{org}/properties/schema/{property_name}` | define an org custom property |
+| `RepoCustomPropertyValue` | `PATCH /repos/{owner}/{repo}/properties/values` | set one org custom property on one repository |
+| `RepoTopics` | `PUT /repos/{owner}/{repo}/topics` | the whole topic set of one repository |
 | `CodeSecurityConfig` | `POST /orgs/{org}/code-security/configurations` | an org code-security configuration |
 | `AutomatedSecurityFixes` | `PUT /repos/{owner}/{repo}/automated-security-fixes` | the Dependabot security-updates toggle for one repo |
 
@@ -110,21 +112,21 @@ OAS defaults `auto_init` to `true` deliberately: a repository created with `auto
 false` has no commit and therefore no default branch, so nothing can branch from it or
 commit against it until someone pushes by hand.
 
-The chart ships 32 `RestDefinition`s + the trimmed OpenAPI spec each references (as a
+The chart ships 34 `RestDefinition`s + the trimmed OpenAPI spec each references (as a
 `ConfigMap`), and nothing else — **no runtime component of its own**: no Deployment, no
 Service, no image, no proxy. `oasgen-provider` watches the RestDefinitions, generates the
 CRDs under `github.krateo.io`, and auto-deploys a `rest-dynamic-controller` per kind. All
-32 kinds are **native**: every one of their verbs goes straight to GitHub. See
+34 kinds are **native**: every one of their verbs goes straight to GitHub. See
 [docs/overview.md](docs/overview.md).
 
 ## Install
 
-Prerequisite: a Krateo cluster with `oasgen-provider` **≥ 1.8.6** — it provides
-`restdefinitions.ogen.krateo.io`. 1.8.6 is where a `BranchProtection` with no protection field set stops being refused by GitHub with a 422 (a runtime behaviour measured 2026-12-06: below 1.8.6 the create body lacks the explicit nulls GitHub requires, so the CR retries forever; a CR that sets at least one protection field is unaffected, see [upgrading](docs/upgrading.md#upgrading-to-the-release-after-0211-oasgen-provider--186-first)); it implies every older floor. 1.5.0 is where `RestDefinition` gains `identifierComparison`, which `Collaborator` and `UserRepository` set since chart 0.17.0 ([#152](https://github.com/krateo-blueprints/github-provider-kog/pull/152)); below it a strict client refuses those two RestDefinitions and a non-strict install drops the field ([known issue](docs/upgrading.md#known-issue-chart-0170-to-0210-declare-an-oasgen-provider-floor-that-is-too-low)). The floor was 0.76.0 before that: 0.76.0 is where a create whose outcome is unknown stops at `CreateOutcomeUnknown` instead of being sent again ([#746](https://github.com/krateo-platformops/oasgen-provider/issues/746)); below it, `Issue`, `RepoDeployment` and a draft `Release` can leave duplicates on GitHub ([usage](docs/usage.md#work-tracking--issues-releases-deployments)). 0.77.0 was excluded separately, and the floor now implies it: on it a `PullRequest`, `Collaborator` or `UserRepository` whose create outcome is unknown shows `Creating` forever instead of `CreateOutcomeUnknown`, so nothing prompts anyone to act ([#758](https://github.com/krateo-platformops/oasgen-provider/issues/758), fixed in 0.78.0; [usage](docs/usage.md#a-cr-stuck-after-an-unknown-create)). The chart declares this as `krateo.io/requires-oasgen-provider: ">= 1.5.0"` in `Chart.yaml`. The annotation exists since 0.15.0; chart 0.17.0 to 0.21.0 declare `>= 0.76.0, != 0.77.0`, which understates the need. The Krateo installer's floor gate reads it and refuses to pin this chart beside an oasgen-provider that violates it. A plain `helm install` checks nothing. oasgen-provider has also retracted 0.77.0 itself ([retracted-versions.yaml](https://github.com/krateo-platformops/oasgen-provider/blob/main/retracted-versions.yaml), [#784](https://github.com/krateo-platformops/oasgen-provider/pull/784)), so the installer refuses a 0.77.0 pin whichever chart sits beside it. That check covers every version on the list, including ones inside this floor (0.85.0 and 0.85.1, for example, cannot create any generated controller), and the floor deliberately does not copy them, so it cannot fall behind the list. On a plain `helm install`, check the list yourself. An earlier floor, 0.61.0, is where oasgen-provider refuses to uninstall a generated CRD whose instances it cannot count when a RestDefinition is removed ([#576](https://github.com/krateo-platformops/oasgen-provider/issues/576)); below it, narrowing `kinds` or uninstalling the chart can cascade-delete live CRs ([usage](docs/usage.md#keeping-a-repository-when-its-cr-is-deleted)). 0.52.0 is where `RestDefinition.spec.serverURL` arrives,
+Prerequisite: a Krateo cluster with `oasgen-provider` **≥ 1.14.0** — it provides
+`restdefinitions.ogen.krateo.io`. 1.14.0 is where a `pageNumber` findby must name its own end signal: `Collaborator`, `PullRequest` and `UserRepository` declare `response.header` with `absentMeans: lastPage`, a field the `RestDefinition` CRD does not have below 1.14.0 (it is dropped silently, and every lookup of 100 items or fewer then reads Indeterminate; see [upgrading](docs/upgrading.md#upgrading-to-the-next-release-oasgen-provider-1140-first-or-in-the-same-edit)). 1.8.6 is where a `BranchProtection` with no protection field set stops being refused by GitHub with a 422 (a runtime behaviour measured 2026-12-06: below 1.8.6 the create body lacks the explicit nulls GitHub requires, so the CR retries forever; a CR that sets at least one protection field is unaffected, see [upgrading](docs/upgrading.md#upgrading-to-the-release-after-0211-oasgen-provider--186-first)); 1.8.6 and every older floor are implied by 1.14.0. 1.5.0 is where `RestDefinition` gains `identifierComparison`, which `Collaborator` and `UserRepository` set since chart 0.17.0 ([#152](https://github.com/krateo-blueprints/github-provider-kog/pull/152)); below it a strict client refuses those two RestDefinitions and a non-strict install drops the field ([known issue](docs/upgrading.md#known-issue-chart-0170-to-0210-declare-an-oasgen-provider-floor-that-is-too-low)). The floor was 0.76.0 before that: 0.76.0 is where a create whose outcome is unknown stops at `CreateOutcomeUnknown` instead of being sent again ([#746](https://github.com/krateo-platformops/oasgen-provider/issues/746)); below it, `Issue`, `RepoDeployment` and a draft `Release` can leave duplicates on GitHub ([usage](docs/usage.md#work-tracking--issues-releases-deployments)). 0.77.0 was excluded separately, and the floor now implies it: on it a `PullRequest`, `Collaborator` or `UserRepository` whose create outcome is unknown shows `Creating` forever instead of `CreateOutcomeUnknown`, so nothing prompts anyone to act ([#758](https://github.com/krateo-platformops/oasgen-provider/issues/758), fixed in 0.78.0; [usage](docs/usage.md#a-cr-stuck-after-an-unknown-create)). The chart declares this as `krateo.io/requires-oasgen-provider: ">= 1.14.0"` in `Chart.yaml`. The annotation exists since 0.15.0; chart 0.17.0 to 0.21.0 declare `>= 0.76.0, != 0.77.0`, which understates the need. The Krateo installer's floor gate reads it and refuses to pin this chart beside an oasgen-provider that violates it. A plain `helm install` checks nothing. oasgen-provider has also retracted 0.77.0 itself ([retracted-versions.yaml](https://github.com/krateo-platformops/oasgen-provider/blob/main/retracted-versions.yaml), [#784](https://github.com/krateo-platformops/oasgen-provider/pull/784)), so the installer refuses a 0.77.0 pin whichever chart sits beside it. That check covers every version on the list, including ones inside this floor (0.85.0 and 0.85.1, for example, cannot create any generated controller), and the floor deliberately does not copy them, so it cannot fall behind the list. On a plain `helm install`, check the list yourself. An earlier floor, 0.61.0, is where oasgen-provider refuses to uninstall a generated CRD whose instances it cannot count when a RestDefinition is removed ([#576](https://github.com/krateo-platformops/oasgen-provider/issues/576)); below it, narrowing `kinds` or uninstalling the chart can cascade-delete live CRs ([usage](docs/usage.md#keeping-a-repository-when-its-cr-is-deleted)). 0.52.0 is where `RestDefinition.spec.serverURL` arrives,
 which `githubBaseUrl` (GitHub Enterprise) sets. On an older oasgen that field would be dropped
 silently and requests would go to api.github.com. 0.38.0 is where the `GitRef` pattern admission
 guard reaches the CRD, a floor now subsumed. `GitRef`'s base-sha `dependentLookups` landed in 0.36.0; 0.23.0 is where
-`compareScope: updatable` arrives, which 25 of the 32 kinds declare — floors now subsumed
+`compareScope: updatable` arrives, which 27 of 34 kinds declare — floors now subsumed
 by 0.76.0.
 
 Per the Krateo "everything is a Composition" rule, this chart is installed as a
@@ -139,7 +141,7 @@ $ helm upgrade --install github-provider-kog ./chart --namespace krateo-system
 
 ## Configure
 
-The chart surface is two values: `kinds`, which picks the kinds to render (default all 32, each one a controller pod), and `resourceGroup` (default `github.krateo.io`) — the API
+The chart surface is two values: `kinds`, which picks the kinds to render (default all 34, each one a controller pod), and `resourceGroup` (default `github.krateo.io`) — the API
 group the generated CRDs land under. Everything else is fixed mapping in `chart/assets/`
 and `chart/templates/`.
 
@@ -151,10 +153,10 @@ Configuration per kind pointing at it:
 ```console
 $ kubectl create secret generic gh-token -n krateo-system \
     --from-literal=token=<YOUR_GITHUB_PAT>
-$ kubectl apply -f chart/samples/configurations.yaml   # all 32 <Kind>Configuration CRs
+$ kubectl apply -f chart/samples/configurations.yaml   # all 34 <Kind>Configuration CRs
 ```
 
-One PAT can drive the whole chart: all 32 Configurations may share a single name
+One PAT can drive the whole chart: all 34 Configurations may share a single name
 (`github-blueprints-config`), since the kind is implied by the resource that references
 it. What the PAT must be *allowed* to do differs by kind, though — `Repository` needs
 repository creation in the org (classic `repo`; fine-grained org **Administration: read &
@@ -174,7 +176,7 @@ yours to create. Full surface: [docs/configuration.md](docs/configuration.md).
 - [examples/blueprint-authoring](examples/blueprint-authoring/README.md) — the one-time
   token + `<Kind>Configuration` wiring, and `github.krateo.io` CRs applied in order
   against a scratch repo.
-- `chart/samples/` — the 32 `<Kind>Configuration` CRs and one applyable test CR per kind
+- `chart/samples/` — the 34 `<Kind>Configuration` CRs and one applyable test CR per kind
   (`test-<kind>.yaml`).
 
 ## Docs
@@ -201,7 +203,7 @@ what the plugin did for it, and the native `RestDefinition` that replaces it (`R
 
 ## Develop & release
 
-- **Charts** — `chart/` is the provider and `config-chart/` the publishing Configurations;
+- **Charts** — `chart/` is the provider and `config-chart/` the Configurations (by default the two publishing needs; its `kinds` picks others);
   each `values.schema.json` types its values (and is what the CDC derives the component CRD
   from).
 - **Release** — one plain-semver tag (`X.Y.Z`, no `v`) drives `release-oci.yaml`, which
