@@ -133,3 +133,53 @@ BranchProtection:
           strict: false
           checks:
             - context: ci/build
+RepoCustomPropertyValue:
+  control:
+    owner: example-org
+    repo: example-repo
+    property_name: example-property
+    value: example-value
+    configurationRef:
+      name: example
+  examples:
+    - name: value and values together are refused
+      expect: refused
+      message: "set exactly one of value (a string) or values (a list of strings)"
+      spec:
+        owner: example-org
+        repo: example-repo
+        property_name: example-property
+        configurationRef:
+          name: example
+        value: a
+        values:
+          - a
+    - name: neither value nor values is refused
+      expect: refused
+      message: "set exactly one of value (a string) or values (a list of strings)"
+      spec:
+        owner: example-org
+        repo: example-repo
+        property_name: example-property
+        configurationRef:
+          name: example
+    - name: value only is admitted
+      expect: admitted
+      spec:
+        owner: example-org
+        repo: example-repo
+        property_name: example-property
+        configurationRef:
+          name: example
+        value: a
+    - name: values only is admitted
+      expect: admitted
+      spec:
+        owner: example-org
+        repo: example-repo
+        property_name: example-property
+        configurationRef:
+          name: example
+        values:
+          - a
+          - b

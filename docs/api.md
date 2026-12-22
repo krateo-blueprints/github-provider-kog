@@ -1,7 +1,7 @@
 ---
 type: API
 title: github-provider-kog — API
-description: The CRDs this component brings into the cluster — the 32 resource kinds under github.krateo.io, all of them native, grouped by area, with their paths, identifiers, status fields and compareScope, the oasgen-generated <Kind>Configuration kind each one gets, and the CompositionDefinition the core-provider CDC derives from values.schema.json.
+description: The CRDs this component brings into the cluster — the 34 resource kinds under github.krateo.io, all of them native, grouped by area, with their paths, identifiers, status fields and compareScope, the oasgen-generated <Kind>Configuration kind each one gets, and the CompositionDefinition the core-provider CDC derives from values.schema.json.
 resource: oci://ghcr.io/krateo-blueprints/charts/github-provider-kog
 tags: [krateo, crd, compositiondefinition, github, oasgen-provider]
 timestamp: 2026-09-09T00:00:00Z
@@ -39,24 +39,26 @@ typed by `values.schema.json`, whose only knob is the scalar `resourceGroup`
 
 ## The generated `github.krateo.io` kinds
 
-oasgen-provider watches the **32** `RestDefinition`s and generates the CRDs below under
-`resourceGroup` (default `github.krateo.io`, group version `v1alpha1`), auto-deploying a
-`rest-dynamic-controller` per kind. Every resource CR carries a `spec.configurationRef`
+oasgen-provider watches the **34** `RestDefinition`s and generates the CRDs below under
+`resourceGroup` (default `github.krateo.io`). The resource kinds are served at group version
+`v2022-11-28`, which oasgen takes from each OpenAPI spec's `info.version` (every file in
+`chart/assets/` sets `2022-11-28`); only the `<Kind>Configuration` kinds are `v1alpha1`. oasgen
+auto-deploys a `rest-dynamic-controller` per kind. Every resource CR carries a `spec.configurationRef`
 (added by oasgen from the OpenAPI `securityScheme`) naming the `<Kind>Configuration` that
 holds its token wiring.
 
-**oasgen-provider ≥ 1.8.6 is required.** 1.8.6 is where a `BranchProtection` with no protection field set stops being refused by GitHub with a 422 (a runtime behaviour measured 2026-12-06: below 1.8.6 the create body lacks the explicit nulls GitHub requires, so the CR retries forever; a CR that sets at least one protection field is unaffected, see [upgrading](./upgrading.md#upgrading-to-the-release-after-0211-oasgen-provider--186-first)); it implies every older floor. 1.5.0 is where `RestDefinition` gains `identifierComparison`, which `Collaborator` and `UserRepository` set since chart 0.17.0 ([#152](https://github.com/krateo-blueprints/github-provider-kog/pull/152)); below it a strict client refuses those two RestDefinitions and a non-strict install drops the field ([known issue](./upgrading.md#known-issue-chart-0170-to-0210-declare-an-oasgen-provider-floor-that-is-too-low)). The floor was 0.76.0 before that: 0.76.0 is where a create whose outcome is unknown stops at `CreateOutcomeUnknown` instead of being sent again ([#746](https://github.com/krateo-platformops/oasgen-provider/issues/746)); below it, `Issue`, `RepoDeployment` and a draft `Release` can leave duplicates on GitHub ([usage](./usage.md#work-tracking--issues-releases-deployments)). 0.77.0 was excluded separately, and the floor now implies it: on it a `PullRequest`, `Collaborator` or `UserRepository` whose create outcome is unknown shows `Creating` forever instead of `CreateOutcomeUnknown`, so nothing prompts anyone to act ([#758](https://github.com/krateo-platformops/oasgen-provider/issues/758), fixed in 0.78.0; [usage](./usage.md#a-cr-stuck-after-an-unknown-create)). An earlier floor, 0.61.0, is where oasgen-provider refuses to uninstall a generated CRD whose instances it cannot count when a RestDefinition is removed ([#576](https://github.com/krateo-platformops/oasgen-provider/issues/576)); below it, narrowing `kinds` or uninstalling the chart can cascade-delete live CRs ([usage](./usage.md#keeping-a-repository-when-its-cr-is-deleted)). Earlier floors: 0.52.0 adds `RestDefinition.spec.serverURL`, which
+**oasgen-provider ≥ 1.14.0 is required.** 1.14.0 is where a `pageNumber` findby must name its own end signal: `Collaborator`, `PullRequest` and `UserRepository` declare `response.header` with `absentMeans: lastPage`, a field the `RestDefinition` CRD does not have below 1.14.0 (it is dropped silently, and every lookup of 100 items or fewer then reads Indeterminate; see [upgrading](./upgrading.md#upgrading-to-the-next-release-oasgen-provider-1140-first-or-in-the-same-edit)). 1.8.6 is where a `BranchProtection` with no protection field set stops being refused by GitHub with a 422 (a runtime behaviour measured 2026-12-06: below 1.8.6 the create body lacks the explicit nulls GitHub requires, so the CR retries forever; a CR that sets at least one protection field is unaffected, see [upgrading](./upgrading.md#upgrading-to-the-release-after-0211-oasgen-provider--186-first)); 1.8.6 and every older floor are implied by 1.14.0. 1.5.0 is where `RestDefinition` gains `identifierComparison`, which `Collaborator` and `UserRepository` set since chart 0.17.0 ([#152](https://github.com/krateo-blueprints/github-provider-kog/pull/152)); below it a strict client refuses those two RestDefinitions and a non-strict install drops the field ([known issue](./upgrading.md#known-issue-chart-0170-to-0210-declare-an-oasgen-provider-floor-that-is-too-low)). The floor was 0.76.0 before that: 0.76.0 is where a create whose outcome is unknown stops at `CreateOutcomeUnknown` instead of being sent again ([#746](https://github.com/krateo-platformops/oasgen-provider/issues/746)); below it, `Issue`, `RepoDeployment` and a draft `Release` can leave duplicates on GitHub ([usage](./usage.md#work-tracking--issues-releases-deployments)). 0.77.0 was excluded separately, and the floor now implies it: on it a `PullRequest`, `Collaborator` or `UserRepository` whose create outcome is unknown shows `Creating` forever instead of `CreateOutcomeUnknown`, so nothing prompts anyone to act ([#758](https://github.com/krateo-platformops/oasgen-provider/issues/758), fixed in 0.78.0; [usage](./usage.md#a-cr-stuck-after-an-unknown-create)). An earlier floor, 0.61.0, is where oasgen-provider refuses to uninstall a generated CRD whose instances it cannot count when a RestDefinition is removed ([#576](https://github.com/krateo-platformops/oasgen-provider/issues/576)); below it, narrowing `kinds` or uninstalling the chart can cascade-delete live CRs ([usage](./usage.md#keeping-a-repository-when-its-cr-is-deleted)). Earlier floors: 0.52.0 adds `RestDefinition.spec.serverURL`, which
 `githubBaseUrl` sets for GitHub Enterprise ([configuration](./configuration.md)). 0.38.0 is where the `GitRef` pattern admission
 guard reaches the generated CRD ([#249](https://github.com/krateo-platformops/oasgen-provider/issues/249)/#250);
 `GitRef`'s create resolves its base sha with a `dependentLookups` chain that landed in
-0.36.0; the `compareScope: updatable` that 25 of the 32 kinds declare needs ≥ 0.23.0, a
-floor now subsumed by 1.8.6 ([configuration](./configuration.md)).
+0.36.0; the `compareScope: updatable` that 27 of 34 kinds declare needs ≥ 0.23.0, a
+floor now subsumed by 1.14.0 ([configuration](./configuration.md)).
 
-**All 32 kinds are native.** Every verb goes straight to `api.github.com`, and the
+**All 34 kinds are native.** Every verb goes straight to `api.github.com`, and the
 normalizations GitHub's REST inconsistencies demand are expressed in the RestDefinition
 itself (static query parameters and headers, `fieldMapping` aliases, request/response jq
 transforms, `dependentLookups`, `notFoundBody` predicates). The chart ships **no runtime
-component of its own**: it renders 32 ConfigMaps and 32 RestDefinitions and nothing else —
+component of its own**: it renders 34 ConfigMaps and 34 RestDefinitions and nothing else —
 no Deployment, no Service, no image, no proxy. The only workloads involved are the
 `rest-dynamic-controller` deployments oasgen-provider creates per kind.
 
@@ -77,7 +79,7 @@ kind did, and what its native restoration took, is recorded in
 
 One row per kind: the verbs and their paths, the `identifiers` the RestDefinition
 declares, the `compareScope`, and the `additionalStatusFields` that land under `status`.
-`configurationFields` is empty on all 32 — the token wiring comes from the
+`configurationFields` is empty on all 34 — the token wiring comes from the
 `<Kind>Configuration`, never from spec fields. The kinds with a trap worth reading before
 authoring one are written out in full below the tables.
 
@@ -133,6 +135,8 @@ authoring one are written out in full below the tables.
 | kind | verbs | identifiers | `compareScope` | status |
 |---|---|---|---|---|
 | `CustomProperty` | create/update `PUT`, get `GET`, delete `DELETE` on `/orgs/{org}/properties/schema/{property_name}` | `property_name` | `updatable` | `source_type`, `url` |
+| `RepoCustomPropertyValue` | create/update/delete `PATCH /repos/{owner}/{repo}/properties/values` (the body is wrapped into GitHub's `properties` list by a `requestTransform`; delete sends `value: null`, GitHub's unset); findby `GET` on the same path, matched by `property_name` (`identifierComparison: caseFold`, `absenceIsAuthoritative` declared). One CR per property per repository; set exactly one of `value` (string) or `values` (list of strings, for `multi_select`). Deleting the CR **unsets the property on the repository**; annotate it `krateo.io/deletion-policy: orphan` to keep it ([usage](./usage.md#repocustompropertyvalue--one-property-of-one-repository)) | `property_name` | `updatable` | *(none)* |
+| `RepoTopics` | create/update `PUT /repos/{owner}/{repo}/topics` (replaces the whole set), get `GET` on the same path, delete `PUT` with `names: []` (GitHub has no DELETE: deleting the CR **removes every topic**; annotate it `krateo.io/deletion-policy: orphan` to keep them). An empty set is the `notFoundBody` (GitHub answers 200 `{"names": []}`, never 404). `names` is a set (`uniqueItems`), 1 to 20 items matching `^[a-z0-9][a-z0-9-]{0,49}$` ([usage](./usage.md#repotopics--the-topic-set-of-one-repository)) | *(none — the repository is the key)* | `updatable` | `names` |
 | `CodeSecurityConfig` | create `POST /orgs/{org}/code-security/configurations`; get/update/delete `GET`/`PATCH`/`DELETE .../configurations/{configuration_id}` | `id` | `updatable` | `target_type`, `html_url`, `created_at` |
 | `AutomatedSecurityFixes` | create `PUT`, get `GET`, delete `DELETE` on `/repos/{owner}/{repo}/automated-security-fixes` | *(none — a singleton toggle)* | default `fullSpec` | `enabled`, `paused` |
 
@@ -260,8 +264,8 @@ Two further properties of the observe path:
   *effective* permission, so any org member on a repo with a base permission would read
   back as an existing, up-to-date collaborator and the PUT would never fire.
   `affiliation=direct` is the only view that reports the repository-level grant this CR
-  owns. The findby walks every page via the `pageNumber` pagination strategy (short-page
-  termination), so a repository with more than 100 direct collaborators is observed in full.
+  owns. The findby walks every page via the `pageNumber` pagination strategy (ends when the
+  response has no `Link` `rel="next"`; `absentMeans: lastPage` reads a missing `Link` header, which GitHub sends for a one-page result, as the last page), so a repository with more than 100 direct collaborators is observed in full.
 - The findby matches `login` **case-insensitively** (`identifierComparison: caseFold`, oasgen-provider ≥ 1.5.0; exact below it). GitHub lists the canonical spelling (`OcToCaT` is `octocat`), so a CR spelling the login in another case is adopted instead of re-issuing the PUT every reconcile. The CR's own spelling still travels in the `{login}` of PUT and DELETE, which GitHub accepts.
 - Adding a user who is **not** an organization member creates a repository
   **invitation** (201), and an invitee is not a collaborator until they accept — so the
@@ -659,14 +663,14 @@ them. The `required_status_checks` `checks` (`app_id`) form is modelled too (abo
 
 ## The `<Kind>Configuration` kinds
 
-For each of the 32 resource kinds, oasgen generates a `<Kind>Configuration` CRD from the
+For each of the 34 resource kinds, oasgen generates a `<Kind>Configuration` CRD from the
 OpenAPI bearer `securityScheme` — `RepositoryConfiguration`, `TeamConfiguration`,
 `LabelConfiguration`, and so on. Each carries the token wiring a resource CR references
 via `spec.configurationRef.name`:
 
 ```yaml
 apiVersion: github.krateo.io/v1alpha1
-kind: RepositoryConfiguration   # one per resource kind — 32 in total
+kind: RepositoryConfiguration   # one per resource kind — 34 in total
 metadata:
   name: github-blueprints-config
   namespace: krateo-system
@@ -683,15 +687,15 @@ The generated name is the kind name plus `Configuration`, so `CodeSecurityConfig
 that, not `CodeSecurityConfiguration` — yields `CodeSecurityConfigConfiguration` rather
 than a doubled `…ConfigurationConfiguration`.
 
-All 32 may share a single name — the kind is implied by the resource that references it.
-That is why `chart/samples/configurations.yaml` ships 31 of the 32 under the same
+All 34 may share a single name — the kind is implied by the resource that references it.
+That is why `chart/samples/configurations.yaml` ships 33 of 34 under the same
 `github-blueprints-config`, and why **one PAT can drive the whole chart** — except
 `UserRepository`, whose repositories are created in the token's own account, so its sample
 Configuration (`github-user-config`) carries the intended user's token instead. You only need
 the Configuration for the kinds you actually use; the rest are inert. The referenced
 `Secret` is provisioned out-of-band ([usage](./usage.md)). The main chart ships none of
-this. The [config chart](./configuration.md#the-config-chart) ships the two Configurations
-builder publishing needs.
+this. The [config chart](./configuration.md#the-config-chart) ships the Configurations named by its
+`kinds` value: by default the two builder publishing needs.
 
 What that PAT needs differs by kind, and the token must satisfy the union of the kinds in
 use:

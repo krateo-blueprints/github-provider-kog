@@ -1,0 +1,60 @@
+{{- if include "github-provider-kog.kindEnabled" (list . "RepoTopics") -}}
+apiVersion: ogen.krateo.io/v1alpha1
+kind: RestDefinition
+metadata:
+  name: {{ .Release.Name }}-repotopics
+  namespace: {{ .Release.Namespace }}
+spec:
+  {{- include "github-provider-kog.serverURL" . | nindent 2 }}
+  oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-repotopics/repotopics.yaml
+  resourceGroup: {{ .Values.resourceGroup }}
+  resource:
+    kind: RepoTopics
+    # Empty, and correct, for the same reason as AutomatedSecurityFixes: the repository is the key
+    # and it is carried in the path (spec.owner / spec.repo). The response holds only the topic
+    # list, and a list is a value, not an identity. One CR per repository, holding the repository's
+    # whole topic set. Status generation needs identifiers + additionalStatusFields non-empty
+    # between them, which `names` satisfies.
+    identifiers: []
+    # What GitHub holds, in GitHub's own order (not the spec's): the evidence of what is on the
+    # repository right now. It is never compared.
+    additionalStatusFields:
+      - names
+    # Compare exactly the update body's paths: spec.names, as a SET (see the asset: uniqueItems on
+    # scalar items is what makes oasgen compare the array order-insensitively, SetTypedArrayPaths,
+    # oasgen-provider 1.14.0 and 1.17.0 alike). GitHub chooses the order of the names it returns, and it
+    # is neither the PUT order nor always alphabetical, so a positional comparison would PUT again on
+    # every resync (oasgen-provider#617). owner and repo are path parameters and never compared.
+    compareScope: updatable
+    configurationFields: []
+    verbsDescription:
+      # PUT replaces the whole set, so create and update are the same call on the same URL. The
+      # body is the spec's `names` as written; GitHub stores it lowercased and de-duplicated, which
+      # admission (asset: pattern, uniqueItems) makes a no-op.
+      - action: create
+        method: PUT
+        path: /repos/{owner}/{repo}/topics
+      - action: update
+        method: PUT
+        path: /repos/{owner}/{repo}/topics
+      # A repository with no topics answers 200 {"names": []}, never 404 (measured against GitHub
+      # on a throwaway repository, 2026-12-20), so absence is expressed on the body. The predicate
+      # reads the RAW body. An empty set is "absent", so the controller runs create (PUT) and the
+      # declared set is restored after somebody cleared the topics on GitHub. A CR can never ask
+      # for zero topics (minItems: 1 on the asset), so this cannot loop.
+      - action: get
+        method: GET
+        path: /repos/{owner}/{repo}/topics
+        notFoundBody:
+          inline: |
+            (.names | length) == 0
+      # GitHub has no DELETE. Clearing the set is the same PUT with an empty list: deleting the CR
+      # REMOVES EVERY TOPIC of the repository. The krateo.io/deletion-policy: orphan annotation is the
+      # opt-out (docs/usage.md). The jq document is the assembled body; the transform ignores it.
+      - action: delete
+        method: PUT
+        path: /repos/{owner}/{repo}/topics
+        requestTransform:
+          inline: |
+            {names: []}
+{{- end }}

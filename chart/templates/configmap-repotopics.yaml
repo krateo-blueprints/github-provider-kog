@@ -1,0 +1,12 @@
+{{- if include "github-provider-kog.kindEnabled" (list . "RepoTopics") -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-repotopics
+  namespace: {{ .Release.Namespace }}
+data:
+  # NOT tpl-rendered, like configmap-collaborator. RepoTopics is fully native, so the
+  # asset is copied verbatim and contains no template action.
+  repotopics.yaml: |
+{{ .Files.Get "assets/repotopics.yaml" | indent 4 }}
+{{- end }}

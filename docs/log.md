@@ -11,6 +11,214 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-21 — Config chart gains `kinds`
+
+`github-provider-kog-config` rendered a hardcoded `RepositoryConfiguration` and `PullRequestConfiguration`, so a platform team
+that needed a Configuration for another kind (a parent cluster's `CustomPropertyConfiguration` reading its own Secret, a tenant
+child's `RepoCustomPropertyValueConfiguration`) had to write its own chart. It now takes a `kinds` value, the same Kind names as
+the main chart's, and renders one `<Kind>Configuration` per entry with the same metadata and spec. The default
+`[Repository, PullRequest]` renders byte for byte what 0.25.0 renders (`helm template` before and after, `diff` empty).
+`values.schema.json` types `kinds` as an array of the 34 names (`uniqueItems`, `minItems: 1`). `hack/assert-config-chart.py`
+(CI job `config-chart-matches`) now requires that enum to equal the main chart's `kinds` enum, pins the default, and renders every
+kind of the enum. No change to `chart/`, no floor change. Each listed kind must also be served by github-provider-kog's `kinds`
+in the same cluster, because oasgen-provider generates a Configuration CRD only for served kinds.
+
+## 2026-12-20 — CI layer `cpv`: is a changed `RepoCustomPropertyValue` put back?
+
+New `oasgen-validate` layer, the eighth (`hack/oasgen-validate/cpv`, `run.sh` plus `fake.py`). It measures what the design says
+but nothing had measured: compareScope `updatable` plus a findby by `property_name` over the unpaged listing should put back a
+value changed on GitHub with one `PATCH`, put back a value unset on GitHub (absent from the listing) with one `PATCH`, and leave a
+different property that no CR owns alone, because GitHub's `PATCH` merges. Earlier measurements covered the CRD shape, order, case
+and delete only. The fake follows the live measurements (set properties only in the listing, `multi_select` values sorted, merge,
+`null` unsets, 422 `Unexpected property`) and has a test-only admin endpoint outside `/repos`, marked in its log, so an out-of-band
+change is never counted as the controller's `PATCH`. 45 expectations, counts printed; the definitions come from `CustomProperty` CRs and the fake also models the organization schema routes, GitHub's 422 texts and seeded repositories, so it can be reused; `docs/oasgen-validation.md` lists them and
+`docs/usage.md` cites the layer. First CI run: the restore itself passed (28 of 30); the two Ready checks read the condition at the instant the fake saw the `PATCH` and found `False`, because Ready lags the write by one observe, so the layer now waits for Ready=True (up to 420 s, inside the counted window) instead.
+
+## 2026-12-20 — New kind `RepoTopics`: the topic set of one repository
+
+Kind count 33 to 34. One CR per repository holds the repository's complete topic set (spec `owner`, `repo`, `names`). GitHub has
+one write, `PUT /repos/{owner}/{repo}/topics`, which replaces the whole set (`names` required; repository create and update
+bodies have no topics field), so create and update are that `PUT`, observe is a `get` on the same path, and delete is the same
+`PUT` with `names: []` through a `requestTransform` (deleting the CR clears every topic; `krateo.io/deletion-policy: orphan` is
+the opt-out). No identifiers (the repository is the key, in the path, like `AutomatedSecurityFixes`); `status.names` shows what
+GitHub holds. `compareScope: updatable`.
+
+Measured against GitHub on a throwaway repository, 2026-12-20: a repository with no topics answers 200 `{"names":[]}`, never 404,
+so absence is a `notFoundBody` (`(.names | length) == 0`) and `names` needs `minItems: 1` (a CR that wants no topics is a deleted
+CR). GitHub lowercases (`Beta-Upper` is stored as `beta-upper`), de-duplicates (`dup, dup, solo` is stored as `dup, solo`) and
+answers 422 for more than 20 topics, more than 50 characters, an underscore and a leading hyphen; a leading digit, 50 characters
+and 20 topics are accepted. The asset therefore admits only `^[a-z0-9][a-z0-9-]{0,49}$`, at most 20, no duplicates, at least
+one: anything else would be rewritten (the CR would differ from GitHub for ever) or refused (retried for ever). GitHub's own
+description declares none of these limits.
+
+The order GitHub returns is its own: for one set `PUT` in two different orders a `GET` returned `aardvark, kubernetes,
+kog-probe-aa1-unique, kog-probe-zq7-unique` both times, while `GET /repos` listed the same set alphabetically. A positional
+comparison would `PUT` again at every resync (oasgen-provider#617, open for non-set arrays). The marker oasgen reads is
+`uniqueItems: true` on an array of scalar items in the **update verb's request body** (`collectSetTypedArrayPaths` in
+`go/rest-dynamic-controller/internal/tools/client/clienttools.go`, called through `SetTypedArrayPaths` from `restResources.go`; the
+same code at tags 1.14.0 and 1.17.0). crdgen renders it as `x-kubernetes-list-type: set` (a structural schema refuses
+`uniqueItems: true` itself), which the API server enforces, so duplicates are refused at admission without a CEL rule. It is
+present at the floor, so the floor stays at oasgen-provider 1.14.0. Read from the source at both tags; the new `topics` layer of
+`oasgen-validate` (fake GitHub that returns the names reverse-sorted, lowercases and de-duplicates) measures it in CI at the floor.
+
+The CRD plural is `repotopics` (the kind name ends in `s`, as `AutomatedSecurityFixes` does: `automatedsecurityfixes`); it
+collides with no Kubernetes built-in. Two exception rows registered in `hack/oas-adherence-exceptions.yaml`: the dropped `page`
+and `per_page` query parameters of the `get` (a spec field `page` would make a CR read an empty page as absent), and
+`unique-added` on `names`. The pattern, `minItems` and `maxItems` are not compared by the adherence check and are recorded in the
+asset and in `docs/usage.md`.
+
+## 2026-12-19 — Docs: resource kinds are served at `github.krateo.io/v2022-11-28`, not `v1alpha1`
+
+Docs only. `api.md` said the generated kinds use group version `v1alpha1`, and six `usage.md` examples (`Repository`, `Team`,
+`RepoRuleset`, `ActionsVariableRepo`, `Issue`, `CustomProperty`) carried `apiVersion: github.krateo.io/v1alpha1`, which a
+cluster does not serve for those kinds. oasgen-provider takes the CRD version from the OpenAPI `info.version`, and every file in
+`chart/assets/` sets `2022-11-28`; CI run 50429007548 (oasgen 1.16.0) logged `CR version v2022-11-28`, read from the live
+`PullRequest` CRD. Only the `<Kind>Configuration` kinds are `v1alpha1`, which is unchanged. `chart/samples/` was already correct.
+
+## 2026-12-09 — CreateRefusedPersistently measured against its annotation clock (oasgen-validate `crp` layer)
+
+Docs: the `Terminal Ready reasons` table and bullet said the one-hour period is anchored on Ready's `lastTransitionTime` and that
+upstream only plans an annotation. Both were wrong for every supported version: `krateo.io/create-refused-since` shipped in
+oasgen-provider 0.96.0 (oasgen-provider#940) and is written once at the first refused create, never rewritten or cleared. New
+`crp` layer in `oasgen-validate` (fake vendor, kind, no credential), run on the chart floor 1.14.0 in GitHub CI (run
+48192874932, 11 of 11 expectations pass; the other five layers also pass): the annotation appears at the first refused POST and
+never changes (378 samples); a `DeployKey` refused with 422 reported `CreateRefusedPersistently` 3706 s after it, after 129
+refused POSTs; a 300 s listing outage on a `PullRequest` (Ready `Unknown`/`ObserveFailed`) did not move the clock, and its report
+arrived 3706 s after the annotation; once the vendor accepted the create the `DeployKey` was `Ready=True` after 20 s with no spec
+change, `krateo.io/external-create-succeeded` was written and the annotation remained; a control `DeployKey` never got either.
+The 1.8.7 figure (3721 s) measured the wrong clock and is marked superseded. `CorrelationTokenMissing` stays not measured.
+Refs krateo-blueprints/github-provider-kog#188.
+
+## 2026-12-08 — Paginated findbys end on GitHub's `Link` header; the floor moves to oasgen-provider 1.14.0
+
+`Collaborator`, `PullRequest` and `UserRepository` walk their findby with `pagination.type: pageNumber`, `pageSize: 100`,
+`maxPages: 50` and had no `response` block, so oasgen ended the walk with the short-page rule (a page with fewer than `pageSize`
+items is the last). oasgen-provider 1.14.0 removes that rule
+([oasgen-provider#1242](https://github.com/krateo-platformops/oasgen-provider/issues/1242), merged upstream): a `pageNumber`
+findby with no `response` end signal is refused at runtime, in the observe and in delete-identifier recovery, and generation
+records the warning code `PageNumberWithoutEndSignal` in the RestDefinition's `status.schemaWarnings`. These three kinds would
+sit at `Ready=Unknown`/`ObserveFailed` with a Warning event naming the field. Ordinary deletion still works.
+
+Each of the three now declares `pageNumber.response.header: {name: Link, matches: 'rel="next"', absentMeans: lastPage}`.
+In 1.14.0 the header is authoritative both ways: present with `rel="next"` means more pages, present without it means the last
+page, and absent means whatever `absentMeans` says (`lastPage` or `indeterminate`, default `indeterminate`); a short page ends
+nothing. GitHub omits `Link` entirely when a result fits on one page (measured live 2026-12-08: 3 branches and 4 open PRs at
+`per_page=100` carried no `Link` header; `per_page=2` carried `rel="next", rel="last"`; the last page of a multi-page walk carried
+only `rel="prev", rel="first"`), so without `absentMeans: lastPage` every lookup of 100 items or fewer would be Indeterminate.
+The header, not `response.body.totalItemsPath`, because GitHub's bare-array list endpoints have no total and the header branch is
+immune to page-size clamping (`per_page=200` is clamped to 100 and `rel="next"` still follows, measured the same day). Caveat: an
+intermediary that strips `Link` from page 1 of a multi-page collection would make the walk report the collection complete.
+`pageSize: 100` and `maxPages: 50` are unchanged.
+
+- **Floor raised from 1.8.6 to 1.14.0** (owner-approved), in `Chart.yaml` (description, annotation, comment), the README and the
+  docs. `absentMeans` does not exist in the RestDefinition CRD before 1.14.0, and the `pageNumber` schema there neither preserves
+  unknown fields nor declares `additionalProperties`, so on an older CRD the field is pruned silently, `kubectl` reports success and
+  every single-page lookup goes Indeterminate. 1.14.0 implies the older floors (1.8.6 for the `BranchProtection` empty body, 1.5.0
+  for `identifierComparison`, 0.76.0, not 0.77.0). `hack/floor-admit.sh` and `hack/floor-runtime.sh` read the floor from the annotation,
+  so they now test 1.14.0 without an edit. The installer must apply the `oasgen-provider-crds` 1.14.0 chart before, or in the same
+  edit as, this chart: [upgrading](./upgrading.md#upgrading-to-the-next-release-oasgen-provider-1140-first-or-in-the-same-edit).
+- **No template guard.** A Helm `lookup` of the RestDefinition CRD was considered, to fail the render when the CRD lacks
+  `absentMeans`. It was not added: Helm's `lookup` returns an error, not an empty result, when the caller may not `get` CRDs, so the
+  guard would fail installs that run without that permission. The pre-upgrade check in the upgrading runbook reads the live CRD instead.
+- **New validation layer `pagelink`** in `hack/oasgen-validate/` ([oasgen-validation](./oasgen-validation.md)): a fake GitHub that
+  sends `Link` the way GitHub does, the `PullRequest` RestDefinition from the checkout, single page without `Link`, a 105-PR walk
+  with the PR on page 2, an absent PR (both pages, one POST), a single page with the target absent (one create), a read of all 33 RestDefinitions for `PageNumberWithoutEndSignal`, and
+  a control phase with `absentMeans: indeterminate`: a single page with the target present is still adopted (a match ends the walk
+  before the end signal is read), a single page with the target absent is not created, and the multi-page verdicts stay the same. Not yet run: it needs oasgen-provider 1.14.0, which was not published when this was written.
+- **The pull-request run of `oasgen-validate` now uses the chart's floor**, read from `Chart.yaml`, instead of a fixed 1.11.0.
+
+The entries below that say "short page" are history.
+
+## 2026-12-08 — oasgen-validate: four oasgen-provider harnesses move into GitHub CI
+
+Four kind-cluster test harnesses that validated an oasgen-provider release against this chart ran only on a maintainer's machine.
+They are now `hack/oasgen-validate/<layer>/` and one workflow, `.github/workflows/oasgen-validate.yaml`, runs them on GitHub:
+`gh workflow run oasgen-validate.yaml -f oasgen_version=X.Y.Z`. How to run it and read the result: [oasgen-validation](./oasgen-validation.md).
+
+- **Layers**, one kind cluster each, in parallel: `f901` (a create with no HTTP status on a findby kind, oasgen-provider
+  [#901](https://github.com/krateo-platformops/oasgen-provider/issues/901)), `unans1019` (a permanently unanswerable existence
+  check, [#1019](https://github.com/krateo-platformops/oasgen-provider/issues/1019)), `rcverbs` (undeclared verbs and the drift
+  latch) and `ifv` (`Issue.issue_field_values`). The expectations are unchanged from the local harnesses; at oasgen-provider
+  1.11.0 they are 10, 28, 67 and 16.
+- **No credential and no outside service**: the fake GitHub runs as a pod from a digest-pinned `python:3.12-alpine` and the Secret
+  holds `dummy-not-a-credential`. Each harness takes `--context kind-<name>` and refuses any other context.
+- **Triggers**: `workflow_dispatch` with a required `oasgen_version`, and a pull request that touches the harnesses or the workflow,
+  which runs the layers at 1.11.0, the known-good baseline.
+- The chart now comes from the checkout, not from a clone's `origin/main`, so a pull request validates its own chart.
+
+## 2026-12-08 — RepoCustomPropertyValue: the 33rd kind (#201)
+
+A kind for the value of one organization custom property on one repository (`PATCH`/`GET /repos/{owner}/{repo}/properties/values`).
+`Repository.spec.custom_properties` stays create-only (previous entry); this kind covers changing values afterwards.
+
+Design, decided by the owner and measured before it was written:
+
+- **One CR per property per repository** (`owner`, `repo`, `property_name`). GitHub merges a `PATCH` (properties not listed are
+  untouched), so CRs for different properties do not interfere. GitHub's list body is built by a `requestTransform`.
+- **`value` or `values`, exactly one.** GitHub's `value` is a string or an array. The asset splits it: `value` (string, for string,
+  single_select and true_false properties) and `values` (array, `uniqueItems: true`, for multi_select), with the CEL rule
+  `has(self.value) != has(self.values)`. GitHub returns multi_select values sorted; `uniqueItems` makes oasgen compare them as
+  a set, so the order in the CR does not matter.
+- **Delete unsets**: the same `PATCH` with `value: null` (idempotent at GitHub). `krateo.io/deletion-policy: orphan` keeps the value.
+- **Observe** is a findby over the unpaged `GET` array by `property_name`, with `identifierComparison: caseFold` (property names are
+  case-insensitive at GitHub) and a `responseTransform` that reshapes an array item into `values`. GitHub omits unset properties,
+  so `notFoundBody` is a guard.
+- **`absenceIsAuthoritative` is declared** (`lookupIsComplete`, `matchFieldsAreImmutable`; assertions measured true). In released
+  oasgen-provider it affects create recovery only; delete verification gains it with
+  [oasgen-provider#1236](https://github.com/krateo-platformops/oasgen-provider/issues/1236) (not released). Until then, delete the
+  value CRs before their `CustomProperty`; a delete that hangs on 422 `Unexpected property` is released by re-creating it.
+- `compareScope: updatable`, `additionalStatusFields: []`, no `default` anywhere in the asset.
+
+Measured: live against GitHub in a scratch test org (2026-12-08, one throwaway private repository, deleted afterwards) for the
+messages and behaviours listed in usage ("RepoCustomPropertyValue"); fake-vendor run on oasgen-provider 1.11.0, 51 of 51
+expectations (CRD shape, order, case, delete, token scan). Checks added: `hack/oas-adherence-exceptions.yaml` (3 entries, all
+category C), `hack/cel-rule-examples.yaml` (4 examples).
+
+Chart `version` is the release tag, so no version moves here. `krateo.io/requires-oasgen-provider` is unchanged (`>= 1.8.6`):
+the fake-vendor suite passed at the declared floor (oasgen-provider 1.8.6) and on 1.11.0, so the floor is unchanged.
+
+## 2026-12-07 — Repository custom_properties: create-only, measured on 1.11.0
+
+`Repository` `spec.custom_properties` comes from the create body (`POST /orgs/{org}/repos`) and is not in the update body
+(`PATCH /repos/{org}/{name}`); the CRD field is `type: object` with `x-kubernetes-preserve-unknown-fields: true`. Measured on
+oasgen-provider 1.11.0, chart 52208a0, kind with a fake GitHub serving the Repository asset's routes, `compareScope: updatable`
+(#202):
+
+| Step | Observed |
+| --- | --- |
+| Create with `custom_properties: {team: alpha}` | 1 POST carrying it; Ready=True; no PATCH after create |
+| Control: edit `description` | 1 PATCH `{"default_branch":"main","description":"edited description"}`; Ready back to True |
+| Edit `custom_properties` to `{team: beta}` | within about 1 s one PATCH of `default_branch` and `description` only (no `custom_properties`); then Ready=False, `SpecChangeOutsideCompareScope`, "spec.custom_properties changed at generation 3; spec.custom_properties is outside this kind's compareScope, so the change is never compared; revert it or widen compareScope"; held 420 s; Synced=True; GitHub still `{team: alpha}` |
+| `UpdateBodyComplete` in that state | True, "0 of 2 request-body paths were pruned from the last update"; no mention of `custom_properties` |
+| Revert to `{team: alpha}` | one more PATCH of the same two fields; Ready=True after 17 s |
+
+Decision: documentation only, no behaviour, template, asset key or schema change. Values take effect only at creation; to
+change them on an existing repository use GitHub directly, or wait for the planned kind tracked in #201 (not available).
+Docs: usage, "`custom_properties` is create-only".
+
+## 2026-12-07 — PullRequest sort=long-running: vendor text vs measured behaviour
+
+GitHub's description of the `sort` parameter of `GET /repos/{owner}/{repo}/pulls` (github/rest-api-description commit
+b92256c, `descriptions/api.github.com/api.github.com.json`) says: "`long-running` will sort by date created and will limit
+the results to pull requests that have been open for more than a month and have had activity within the past month." The
+chart text says `spec.sort` and `spec.direction` only reorder the findby list, so this was checked against the live API
+(throwaway private repo, deleted afterwards, 2026-12-07T21:44Z). One pull request was opened seconds before listing;
+`GET .../pulls?state=open&per_page=100` returned it for every row:
+
+| Request | Fresh PR listed |
+| --- | --- |
+| `sort=created` | yes |
+| `sort=updated` | yes |
+| `sort=popularity` | yes |
+| `sort=long-running` | yes |
+| `sort=long-running&direction=asc` | yes |
+| `sort=long-running&direction=desc` | yes |
+| no `sort` | yes |
+
+Limits: one pull request (n=1), and the "open for more than a month" half was not tested, so whether an old, inactive pull
+request is hidden by `long-running` is unmeasured. Decision (#203): the enum is unchanged and no behaviour changes; the asset,
+the RestDefinition comment and the usage docs now state the vendor text and the measurement.
+
 ## 2026-12-07 — 0.22.1: measured on oasgen-provider 1.9.0
 
 Chart 0.22.1 was released 2026-12-07 (tag on commit 53fc8b9; floor annotation unchanged, `>= 1.8.6`). Measured 2026-12-06/07 on kind
@@ -319,7 +527,7 @@ the plugin goes".
 
 Consumer check before deleting, 0 references each: the installer repository, an org-wide code search
 across krateo-platformops and krateo-blueprints, every branch of krateo-blueprints/charts including the
-operators index, and the krateo-057 cluster (pods and CompositionDefinitions, read-only).
+operators index, and our integration cluster (pods and CompositionDefinitions, read-only).
 
 Each delete answered 204, and each package now answers 404. The live packages,
 `charts/github-provider-kog` and `charts/github-provider-kog-config`, are public and unaffected.
@@ -518,6 +726,28 @@ create. That is a single sample, not a bound.
 complete within 300 s. The one whose pull request existed is adopted, and its delete takes 0.2 s.
 The stuck CR's `CannotInitializeManagedResource` events are 979 bytes, none rejected and none
 truncated.
+
+## 2026-12-07 — docs: what a lost status write does per kind (oasgen-provider 1.10.0 warning)
+
+oasgen-provider 1.10.0 adds the generation warning `ObserveAddressedByCreatePopulatedStatus`.
+Main (3c07846) rendered with 1.9.0 and with 1.10.0: the CRDs are identical (64 of 64) and findings
+go from 7 to 22, all 15 new ones of this code. The full validation suite on kind passed with chart
+0.22.1. The warning concerns a create that succeeded at GitHub followed by a lost status write, which
+is not the `CreateOutcomeUnknown` window the per-release measurements cover (#194). Decisions:
+
+- `Repository` is a false positive, fixed upstream in 1.11.0 (oasgen-provider#1198).
+- `Autolink`, `RepoRuleset` and `Milestone` get a `findby` on a spec key, planned (drafts #195 to
+  #197) and waiting on oasgen-provider 1.12.0, whose per-verb match keys (#1201) avoid migrating
+  the immutable `identifiers`. Measured today: a closed milestone also blocks its title (422).
+- `DeploymentBranchPolicy` gets no lookup. Measured today on a throwaway repository, a branch and a
+  tag policy can share a name, and a repeated create returns the existing policy, so the warning
+  is a known false alarm.
+- `CodeSecurityConfig` is blocked on Link-header pagination (oasgen-provider#1200); a
+  first-page-only lookup was rejected on purpose.
+- `Issue`, `RepoDeployment` and a draft `Release` can duplicate; `DeployKey`, `OrgRuleset`,
+  `RunnerGroup` and `Team` are unmeasured.
+
+The usage guide now has a per-kind table.
 
 ## 2026-11-29 — oasgen-provider 1.1.0 checked against this chart
 
@@ -1481,7 +1711,7 @@ appeared here. On a kind where GitHub assigns the id, the same path would create
 #682 entry's message query cannot see this shape, so Verify adds a check that does not
 depend on wording: create recorded as succeeded more than 10 minutes ago, and never
 observed. On saved dumps it matches the reproduced CR on 0.67.0 and 0.69.0 (two runs) and
-never the healthy control. On 2026-11-15 it found 0 of 32 CRs on krateo-057.
+never the healthy control. On 2026-11-15 it found 0 of 32 CRs on our integration cluster.
 
 ## 2026-11-14 — docs: duplicate creates on oasgen-provider < 0.68.0 (#676)
 
@@ -1530,7 +1760,7 @@ is one way in. Upstream decided to stop assuming: such a CR will report a condit
 the cause instead of `Ready=True`. Docs now warn in the CI/CD caveats and the overview table.
 The Verify section gives a query for the message prefix *"Resource is assumed to be
 up-to-date"*, which also catches the sibling *"Returned body is nil."* (a `204`/`304` read,
-never compared). On 2026-11-14 that query found 0 of 32 CRs on krateo-057.
+never compared). On 2026-11-14 that query found 0 of 32 CRs on our integration cluster.
 
 ## 2026-11-14 — feat(rulesets): `rules` matched by `type`, not by position
 
@@ -1553,7 +1783,7 @@ Checked before the change:
   and one with a duplicate type is rejected (`Duplicate value`). A CR stored with duplicates under
   the old CRD stays updatable (spec, status, finalizer), because ratcheting holds.
 - **No new `required`:** `type` was already required on every rule.
-- **No live CRs touched:** krateo-057 has 0 RepoRuleset and 0 OrgRuleset CRs.
+- **No live CRs touched:** our integration cluster has 0 RepoRuleset and 0 OrgRuleset CRs.
 
 Measured on the same run, not fixable here: GitHub returns `bypass_actors` in its **own** order
 whatever was sent (`[RepositoryRole 5, OrganizationAdmin, RepositoryRole 2, DeployKey]` came back
@@ -1840,7 +2070,7 @@ compare and push `default_branch` and `archived`. Neither holds. oasgen builds t
 the create verb alone and merges only *parameters* from the other verbs, so a field that exists
 only in the PATCH body never becomes a spec field: it can't be set, compared or sent.
 
-- **Measured on krateo-057:** the `Issue` CRD's spec has no `state` or `state_reason`. A server
+- **Measured on our integration cluster:** the `Issue` CRD's spec has no `state` or `state_reason`. A server
   dry-run of the sample with `state: closed` is rejected by a strict apply (`unknown field
   "spec.state"`), and a non-strict apply silently drops it.
 - **All 32 kinds checked** against the live CRDs. The affected PATCH-body-only fields are `Issue`
@@ -1861,7 +2091,7 @@ only in the PATCH body never becomes a spec field: it can't be set, compared or 
 ## 2026-11-06 — PullRequest findby read page 2 on a cluster
 
 The 2026-11-02 pagination fix was checked by render and dry-run only. This run tested it on
-krateo-057 with rest-dynamic-controller 0.48.0, against a throwaway repository with 105 pull
+our integration cluster with rest-dynamic-controller 0.48.0, against a throwaway repository with 105 pull
 requests, so `per_page=100` left #1 to #5 on page 2.
 
 - **Page 2:** a `PullRequest` CR with no `status.number`, whose PR exists only on page 2, adopted
@@ -1875,7 +2105,7 @@ status. It does not cover running out of `maxPages`, or a list changing during t
 ## 2026-11-06 — feat: a second chart for the publishing Configurations
 
 No chart created the `RepositoryConfiguration` and `PullRequestConfiguration` that builder
-publishing needs. The ones on krateo-057 were applied by hand, so a fresh install or a child
+publishing needs. The ones on our integration cluster were applied by hand, so a fresh install or a child
 Krateo did not get them. They can't go in the main chart, because their CRDs don't exist until
 oasgen-provider has processed its RestDefinitions, and a kind with no CRD can't be rendered.
 `github-provider-kog-config` carries them as a separate component, which the installer holds
@@ -1883,7 +2113,7 @@ back with `deps` and `requiresApiGroups`.
 
 - **Same repo, same tag.** The shared release workflow publishes every first-class chart, and
   the two charts are coupled by the auth scheme in `chart/assets`.
-- **Verified:** the render equals both live objects on krateo-057 on apiVersion, name, namespace
+- **Verified:** the render equals both live objects on our integration cluster on apiVersion, name, namespace
   and spec; core-provider's generator gives a CRD with no warnings, and it passes the API
   server's CRD validation; `hack/assert-config-chart.py` fails on a kind `chart/` doesn't have
   and on a non-bearer asset.
@@ -1912,14 +2142,14 @@ default `BuilderPublish` fails at render. The new `kinds` value lists the kinds 
 
 `values.yaml`, `overview`, `index` and `configuration` said a RestDefinition costs nothing until a CR of its
 kind exists. That was false: oasgen-provider runs one `rest-dynamic-controller` pod per RestDefinition, CR or
-not. krateo-057 runs 32 controllers plus one composition controller, and only `Repository` and `PullRequest`
+not. Our integration cluster runs 32 controllers plus one composition controller, and only `Repository` and `PullRequest`
 have resource CRs. The claim mattered when a child Krateo sized its pod quota, where the chart's 33 pods hit a
 100-pod limit and 6 were refused. No chart behaviour changes. Controllers that scale to zero until a first CR
 exists are proposed in oasgen-provider#481.
 
 ## 2026-11-05 — test(environment): 0.7.3 verified through a controller; sample corrected
 
-The 0.7.3 entry below says no `Environment` CR had run through a controller. One has now: krateo-057, chart
+The 0.7.3 entry below says no `Environment` CR had run through a controller. One has now: our integration cluster, chart
 0.7.3, RDC 0.48.0, one writer, on a throwaway public repo that was deleted after.
 
 - **A CR setting `wait_timer`, `prevent_self_review` and `reviewers` converges:** `Ready=True` with no further
@@ -2165,7 +2395,7 @@ Each change has its own dated entry below with full mechanics. Upgrade notes for
   [upgrading](./upgrading.md) is a no-op here.
 - **Existing `Repository`/`UserRepository` CRs want `status.name`.** The #386 fix falls back to
   `spec.name` only until `status.name` is set, then addresses the GitHub-assigned name. Every one of the
-  15 `Repository` CRs on krateo-057 already carries `status.name` (equal to `spec.name`), so the roll is a
+  15 `Repository` CRs on our integration cluster already carries `status.name` (equal to `spec.name`), so the roll is a
   no-op for them; a CR whose status was wiped simply re-observes once and repopulates it.
 - **`BranchProtection` clear-semantics.** **Omitting** `dismissal_restrictions` or
   `bypass_pull_request_allowances` from the review object leaves whatever actors are set on GitHub in
@@ -2234,7 +2464,7 @@ cluster version) and HEAD:
 
 No change to `identifiers`, `excludedSpecFields`, `additionalStatusFields`, `compareScope`,
 `configurationFields` or `resourceGroup` (immutable / append-only surfaces untouched). All 15
-`Repository` CRs on krateo-057 already carry `status.name` equal to `spec.name`, so the roll is a
+`Repository` CRs on our integration cluster already carry `status.name` equal to `spec.name`, so the roll is a
 no-op for them. `hack/assert-drift-invariants.py` gains a presence assertion that both verbs keep
 the `status.name` mapping, so removing it (which silently re-opens #386) now fails the `lint`
 workflow.
@@ -2288,7 +2518,7 @@ ruleset's `conditions.ref_name` is a wildcard such as `~ALL`; it must target a c
 `refs/heads/main`). `compareScope: updatable` and the positional array comparison are unchanged.
 
 Proof: `helm lint` + render (32 RestDefinitions + 32 ConfigMaps); `hack/assert-drift-invariants.py`
-and `hack/preflight-refs.py` pass; strict server dry-run of both RestDefinitions on krateo-057
+and `hack/preflight-refs.py` pass; strict server dry-run of both RestDefinitions on our integration cluster
 accepted (never applied); the `RepoRuleset`/`OrgRuleset` CRDs generated with `oasgen-render` at tag
 0.43.0 accept one valid CR per new rule type plus a `pull_request` regression control, and reject
 wrong-typed, bad-enum, unknown-type and missing-`type` samples; field-by-field immutable-field diff
@@ -2342,7 +2572,7 @@ plus the create operation's own path/query parameters (`getBaseSchemaForSpec` ha
 action). A parameter that appears only on the other verbs is therefore never a spec field in the
 first place.
 
-Measured on krateo-057's live CRDs: the get/update/delete-only path parameters listed in
+Measured on our integration cluster's live CRDs: the get/update/delete-only path parameters listed in
 `excludedSpecFields` (`pull_number`, `hook_id`, `autolink_id`, `ruleset_id`, `key_id`,
 `branch_policy_id`, `issue_number`, `milestone_number`, `release_id`, `deployment_id`,
 `runner_group_id`, `configuration_id`, `team_slug`) — plus `RepoContent`'s `ref` and
@@ -2387,7 +2617,7 @@ on single-page results and a declared-but-absent header is reported as Indetermi
 both kinds; `page` is not declared as an OAS parameter (the paginator sets it directly), so
 `excludedSpecFields` is untouched. (`UserRepository`'s findby, added in #23, already uses this same
 `pageNumber` block — it is the source of the pattern.) Verified with `helm lint`/`template` (32 kinds),
-the drift and preflight hacks, and a strict server dry-run against krateo-057.
+the drift and preflight hacks, and a strict server dry-run against our integration cluster.
 
 ## 2026-10-31 — `UserRepository` added (user-owned repos, 32nd kind)
 
@@ -2398,7 +2628,7 @@ the drift and preflight hacks, and a strict server dry-run against krateo-057.
 - **No delete verb**, deliberately — deleting the CR orphans the repository, it does not destroy it, the same oasgen-provider #125 cascade-safety `Repository` takes.
 - `name`, `private` and `visibility` are kept out of the PATCH body for the identical reasons documented for `Repository`: a compared `name` would let drift rename a live repo, and compared `private`/`visibility` would flip the exposure of repos that already exist. `compareScope: updatable` is load-bearing for the same reason.
 
-Verified: `helm lint` clean; `helm template` renders 32 ConfigMaps + 32 RestDefinitions; `hack/assert-drift-invariants.py` (now asserting `UserRepository` too) and `hack/preflight-refs.py` pass; a server-side dry-run (`--validate=strict`) of both new RestDefinitions is admitted by krateo-057 (oasgen-provider 0.43.0).
+Verified: `helm lint` clean; `helm template` renders 32 ConfigMaps + 32 RestDefinitions; `hack/assert-drift-invariants.py` (now asserting `UserRepository` too) and `hack/preflight-refs.py` pass; a server-side dry-run (`--validate=strict`) of both new RestDefinitions is admitted by our integration cluster (oasgen-provider 0.43.0).
 
 ## 2026-10-31 — `RepoContent` restored natively (31st kind)
 
@@ -2441,7 +2671,7 @@ Verified: `helm template` renders **31 ConfigMaps + 31 RestDefinitions** with no
 `apps/v1` already serves; oasgen's shadowing guard ([krateo-platformops/oasgen-provider#200](https://github.com/krateo-platformops/oasgen-provider/issues/200),
 since 0.32.0) **refuses to create** a CRD whose plural or singular collides with a built-in, so the
 RestDefinition `…-deployment` stays `Creating`/`ReconcileError` and the whole chart never reaches
-Ready. It had gone unnoticed because the guard only **warns** where the CRD already exists (krateo-057
+Ready. It had gone unnoticed because the guard only **warns** where the CRD already exists (our integration cluster
 has had it for weeks, unaffected) — it bites only a FRESH cluster. Surfaced by the snowplow session on
 a fresh install (installer 0.3.467, oasgen 0.39.0).
 
@@ -2463,8 +2693,8 @@ their finalizers destroy the real GitHub deployment records. **oasgen refuses to
 destructive act** (not from a prior reconcile) and returns `ErrLiveInstances` if any exist; a **failed
 LIST also refuses** ("'I could not count' must never read as 'there were none'"). So removing the old RD
 on a populated cluster **blocks** — the RD sits in `Deleting`, and the CRD, its CRs and their external
-resources all survive. There is no cascade to race and no timing window. krateo-057 has **0** instances
-(checked, clean); a mistaken roll to krateo-demo's `tenant-acme`/`globex` children would **stall, not
+resources all survive. There is no cascade to race and no timing window. Our integration cluster has **0** instances
+(checked, clean); a mistaken roll to the demo cluster's `tenant-acme`/`globex` children would **stall, not
 destroy**.
 
 **Annotation (`krateo.io/deletion-policy=orphan`), after four code-backed passes — don't rely on it.**
@@ -2512,7 +2742,7 @@ Composition deleted/re-rendered → cdc `drainFinalizerBoundChildren`, which *es
 through by design, cdc #108 — is guarded by `helm.sh/resource-policy: keep` on the rendered objects; a
 kind rename is not that path.)
 
-github-provider-kog itself: 0.6.0 is safe on fresh clusters and on krateo-057 (0 instances).
+github-provider-kog itself: 0.6.0 is safe on fresh clusters and on our integration cluster (0 instances).
 
 **Rehearsed and verified (2026-10-29)** on a throwaway kind cluster (k8s **v1.36.1**, RDC
 `rest-dynamic-controller:0.38.0`, digest `sha256:1f2cdf22305b6617b55596d5c8a2b0ccca8708f2e3f8a99f4dce3bed1d4e8146`)
@@ -2533,7 +2763,7 @@ finalizer protects the local object only from **that** delete pass, not permanen
 CR was reaped by a later pass once the other holder released, so "a second finalizer keeps it alive" is
 half true.
 
-**Verified runbook for the krateo-demo roll** (when it eventually takes 0.6.0): (1) check which finalizer
+**Verified runbook for the demo cluster roll** (when it eventually takes 0.6.0): (1) check which finalizer
 the old-kind CRs carry on the *target* cluster — `kubectl get <kind>.github.krateo.io -A -o
 jsonpath='{.items[*].metadata.finalizers}'`; (2) per CR, **strip the finalizer first, then delete** (the
 two commands above) — never delete with it intact, never rely on `deletion-policy=orphan`; (3) only then
@@ -2738,7 +2968,7 @@ The compareScope tally moves to 24 updatable, 2 unset, 1 explicit `fullSpec`,
 Verified: `helm lint` clean; the chart renders exactly 29 ConfigMaps + 29 RestDefinitions and
 nothing else, with zero plugin references and no per-operation `servers` override anywhere in the
 rendered OAS; all 58 objects accepted by the **deployed** `restdefinitions.ogen.krateo.io` CRD at
-oasgen-provider 0.23.0 on krateo-057 via `kubectl apply --dry-run=server`, confirmed absent after.
+oasgen-provider 0.23.0 on our integration cluster via `kubectl apply --dry-run=server`, confirmed absent after.
 The transform was run under **gojq 0.12.19** — the engine in rest-dynamic-controller's `go.mod`,
 not `jq` — over all six cases in the design document, three passes each: every one idempotent,
 the live `octocat/Hello-World#2846` cross-repo body 48 keys in and 48 keys out, and the naive
@@ -2796,7 +3026,7 @@ Verified: `helm lint` clean; `helm template` renders 28 ConfigMaps + 28 RestDefi
 with zero plugin references anywhere in the output; every RestDefinition path and method
 cross-checked against its own OAS document; and all 28 rendered RestDefinitions accepted by
 the **deployed** `restdefinitions.ogen.krateo.io` CRD at oasgen-provider 0.23.0 on
-krateo-057 via `kubectl apply --dry-run=server`. As before, there is **no** live end-to-end
+our integration cluster via `kubectl apply --dry-run=server`. As before, there is **no** live end-to-end
 run against GitHub for any kind.
 
 ## 2026-09-09 — four kinds become 31
@@ -2899,7 +3129,7 @@ This is a safety change, not a tidy-up. oasgen-provider deletes a RestDefinition
 every finalizer. With a delete verb, that chain ended in `DELETE /repos/{org}/{name}`. So deleting
 the RestDefinition, uninstalling the chart, or any CRD-version migration would have **destroyed
 every repository this kind ever created, and the code in them.** That is oasgen-provider **#125**,
-found on krateo-057 where a duplicate `github-provider-kog` install could not be hand-cleaned for
+found on our integration cluster where a duplicate `github-provider-kog` install could not be hand-cleaned for
 exactly this reason — the safe move was to leave the duplicate running.
 
 Verified before making the change, because the obvious risk was reintroducing a finalizer wedge
@@ -2921,7 +3151,7 @@ Docs corrected everywhere they claimed the opposite — `api.md`, `overview.md`,
 `name` is out of the PATCH body, so it leaves the `updatable` compare set. Renaming a repository is
 no longer something drift reconciliation can decide to do.
 
-Found in production on krateo-057, the first day this chart ran real traffic. `builder-publish`
+Found in production on our integration cluster, the first day this chart ran real traffic. `builder-publish`
 1.8.0 created six `Repository` CRs from live BuilderPublish claims; two failed, and one of them was
 this:
 
@@ -2948,7 +3178,7 @@ per-verb path selection has to exist. See oasgen-provider #120 for the shape of 
 
 ## 2026-09-09 — oasgen-provider 0.23.0: `Repository` moves to `compareScope: updatable`
 
-krateo-057 was upgraded to oasgen-provider **0.23.0**, which adds a third `compareScope`
+Our integration cluster was upgraded to oasgen-provider **0.23.0**, which adds a third `compareScope`
 value. `Repository` now uses it, replacing the `identifiersAndStatus` recorded below.
 
 `updatable` compares exactly the fields the UPDATE verb's request body can express, derived
@@ -3076,7 +3306,7 @@ Verified so far: `helm lint` clean; `helm template` renders 4 ConfigMaps + 4
 RestDefinitions; every RD path and method cross-checked against its own OAS document; the
 identifiers and `additionalStatusFields` confirmed present in the `Repository` response
 schema; and the rendered RestDefinition accepted by the deployed
-`restdefinitions.ogen.krateo.io` CRD on krateo-057 via `kubectl apply --dry-run=server`
+`restdefinitions.ogen.krateo.io` CRD on our integration cluster via `kubectl apply --dry-run=server`
 under a throwaway name (nothing created, absence verified afterwards). There is **no**
 live end-to-end run of `Repository` against GitHub yet.
 

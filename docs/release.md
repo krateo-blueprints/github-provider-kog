@@ -58,7 +58,7 @@ $ gh workflow run release-oci.yaml --ref <branch> -f chart_version=X.Y.Z
 Use a version that is not yet published, or the version guard reports it as already published.
 Rehearse every change to `release-oci.yaml` this way before merging it.
 
-That is the whole release. `github-provider-kog` renders 32 ConfigMaps + 32 RestDefinitions
+That is the whole release. `github-provider-kog` renders 34 ConfigMaps + 34 RestDefinitions
 and `github-provider-kog-config` renders two Configurations. Neither has a Deployment, a
 Service or an image reference. A tag publishes both at the same version, even when only one
 changed. The companion plugin, its image and
@@ -75,6 +75,22 @@ announces to Slack and the feed only when the run creates the release, so a re-r
 tag never announces; `true` announces regardless (to re-generate a release whose first notes fell
 back); sinks post only when notes were generated. When generation falls back to the factual body the
 run now ends red, while the release itself stays published.
+
+### Announcements are feed-only
+
+Release announcements go to the cross-org release feed only. The org has no `SLACK_RELEASE_WEBHOOK`
+secret, so the "Post to Slack" step is always skipped, and that is intended: a skipped Slack step is
+not a failure. The step "Send to the cross-org feed" is the announcement (run 47907875943, 0.22.1,
+`announce=true`: feed `success`, Slack `skipped`; [#182](https://github.com/krateo-blueprints/github-provider-kog/issues/182),
+[#199](https://github.com/krateo-blueprints/github-provider-kog/issues/199)).
+
+When notes could not be generated, the release body shows a placeholder in either spelling: the HTML
+marker `<!-- krateo-release-notes:fallback -->`, or (older workflow versions) only the sentence
+"Generated notes are unavailable for this release.". Older workflow versions concluded a fallback as
+success, so its only trace was the body (0.18.0-0.20.0 runs); from 0.21.0 a fallback ends the run red
+(runs 47574155104, 47579172225, 47631234146, 47763021786). Re-generate with
+`gh workflow run release-notes.yaml -f tag=<tag> -f announce=<auto|true|false>`; `announce=auto`
+never announces a re-run.
 
 ## Steps
 
