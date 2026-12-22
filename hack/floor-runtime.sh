@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # floor-runtime.sh: does the oasgen-provider version this chart DECLARES behave, at RUNTIME, the way the chart needs?
 #
-# hack/floor-admit.sh proves only that the declared floor ADMITS the chart's RestDefinitions. The `>= 1.8.6`
-# part of the floor is behaviour admission cannot see: chart/assets/branchprotection.yaml has no
+# hack/floor-admit.sh proves only that the declared floor ADMITS the chart's RestDefinitions. The 1.8.6
+# part of the floor (implied by the declared 1.14.0) is behaviour admission cannot see: chart/assets/branchprotection.yaml has no
 # `enforce_admins` default, so a BranchProtection with only configurationRef/owner/repo/branch assembles an
 # EMPTY body, and rest-dynamic-controller below 1.8.6 skips the create/update `requestTransform` on an empty
 # body. The empty map is then suppressed, the PUT goes out WITHOUT a body, and GitHub answers 422 on every

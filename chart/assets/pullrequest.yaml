@@ -85,6 +85,9 @@ paths:
         # sort/direction only REORDER the list findby walks, and findby walks every page, so a
         # user-set value cannot hide a match. They are optional spec fields, sent on the findby
         # list request only. No `default` (GitHub's are not copied: a CRD default is irreversible).
+        # GitHub documents `long-running` as limiting the results to PRs open for more than a month
+        # with activity in the past month. A PR opened seconds earlier was still listed with
+        # sort=long-running on 2026-12-07 (n=1; the older-than-a-month half is untested), see #203.
         - name: sort
           in: query
           required: false

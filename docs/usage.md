@@ -1,7 +1,7 @@
 ---
 type: Usage
 title: github-provider-kog — usage
-description: How to run the provider — install it as a Krateo component, provision the GitHub token Secret and one Configuration CR per kind (all 32 may share a single name), create the destination repository with Repository, drive the other 31 kinds group by group (access, repository configuration, CI/CD, work tracking, governance), and verify the generated CRDs and controllers. The chart ships no runtime component of its own.
+description: How to run the provider — install it as a Krateo component, provision the GitHub token Secret and one Configuration CR per kind (all 34 may share a single name), create the destination repository with Repository, drive the other 33 kinds group by group (access, repository configuration, CI/CD, work tracking, governance), and verify the generated CRDs and controllers. The chart ships no runtime component of its own.
 resource: oci://ghcr.io/krateo-blueprints/charts/github-provider-kog
 tags: [krateo, install, oasgen-provider, github]
 timestamp: 2026-09-09T00:00:00Z
@@ -11,20 +11,20 @@ timestamp: 2026-09-09T00:00:00Z
 
 ## Prerequisite
 
-A Krateo cluster with `oasgen-provider` **≥ 1.8.6**, running (it provides
+A Krateo cluster with `oasgen-provider` **≥ 1.14.0**, running (it provides
 `restdefinitions.ogen.krateo.io` and generates the CRDs + a controller per kind).
 
-0.9.x carried the four kinds the chart started with, but the floor is now **1.8.6**.
-1.8.6 is where a `BranchProtection` with no protection field set stops being refused by GitHub with a 422 (a runtime behaviour measured 2026-12-06: below 1.8.6 the create body lacks the explicit nulls GitHub requires, so the CR retries forever; a CR that sets at least one protection field is unaffected, see [upgrading](./upgrading.md#upgrading-to-the-release-after-0211-oasgen-provider--186-first)); it implies every older floor. 1.5.0 is where `RestDefinition` gains `identifierComparison`, which `Collaborator` and `UserRepository` set since chart 0.17.0 ([#152](https://github.com/krateo-blueprints/github-provider-kog/pull/152)); below it a strict client refuses those two RestDefinitions and a non-strict install drops the field ([known issue](./upgrading.md#known-issue-chart-0170-to-0210-declare-an-oasgen-provider-floor-that-is-too-low)). The floor was 0.76.0 before that: 0.76.0 is where a create whose outcome is unknown stops at `CreateOutcomeUnknown` instead of being sent again ([#746](https://github.com/krateo-platformops/oasgen-provider/issues/746)); below it, `Issue`, `RepoDeployment` and a draft `Release` can leave duplicates on GitHub ([below](#work-tracking--issues-releases-deployments)). 0.77.0 was excluded separately, and the floor now implies it: on it a `PullRequest`, `Collaborator` or `UserRepository` whose create outcome is unknown shows `Creating` forever instead of `CreateOutcomeUnknown`, so nothing prompts anyone to act ([#758](https://github.com/krateo-platformops/oasgen-provider/issues/758), fixed in 0.78.0; [below](#a-cr-stuck-after-an-unknown-create)). The chart declares this as `krateo.io/requires-oasgen-provider: ">= 1.5.0"` in `Chart.yaml`. The annotation exists since 0.15.0; chart 0.17.0 to 0.21.0 declare `>= 0.76.0, != 0.77.0`, which understates the need. The Krateo installer's floor gate reads it and refuses to pin this chart beside an oasgen-provider that violates it. A plain `helm install` checks nothing. oasgen-provider has also retracted 0.77.0 itself ([retracted-versions.yaml](https://github.com/krateo-platformops/oasgen-provider/blob/main/retracted-versions.yaml), [#784](https://github.com/krateo-platformops/oasgen-provider/pull/784)), so the installer refuses a 0.77.0 pin whichever chart sits beside it. An earlier floor, 0.61.0, is where oasgen-provider refuses to uninstall a generated CRD whose instances it cannot count when a RestDefinition is removed ([#576](https://github.com/krateo-platformops/oasgen-provider/issues/576)); below it, narrowing `kinds` or uninstalling the chart can cascade-delete live CRs ([below](#keeping-a-repository-when-its-cr-is-deleted)).
+0.9.x carried the four kinds the chart started with, but the floor is now **1.14.0**.
+1.14.0 is where a `pageNumber` findby must name its own end signal: `Collaborator`, `PullRequest` and `UserRepository` declare `response.header` with `absentMeans: lastPage`, a field the `RestDefinition` CRD does not have below 1.14.0 (it is dropped silently, and every lookup of 100 items or fewer then reads Indeterminate; see [upgrading](./upgrading.md#upgrading-to-the-next-release-oasgen-provider-1140-first-or-in-the-same-edit)). 1.8.6 is where a `BranchProtection` with no protection field set stops being refused by GitHub with a 422 (a runtime behaviour measured 2026-12-06: below 1.8.6 the create body lacks the explicit nulls GitHub requires, so the CR retries forever; a CR that sets at least one protection field is unaffected, see [upgrading](./upgrading.md#upgrading-to-the-release-after-0211-oasgen-provider--186-first)); 1.8.6 and every older floor are implied by 1.14.0. 1.5.0 is where `RestDefinition` gains `identifierComparison`, which `Collaborator` and `UserRepository` set since chart 0.17.0 ([#152](https://github.com/krateo-blueprints/github-provider-kog/pull/152)); below it a strict client refuses those two RestDefinitions and a non-strict install drops the field ([known issue](./upgrading.md#known-issue-chart-0170-to-0210-declare-an-oasgen-provider-floor-that-is-too-low)). The floor was 0.76.0 before that: 0.76.0 is where a create whose outcome is unknown stops at `CreateOutcomeUnknown` instead of being sent again ([#746](https://github.com/krateo-platformops/oasgen-provider/issues/746)); below it, `Issue`, `RepoDeployment` and a draft `Release` can leave duplicates on GitHub ([below](#work-tracking--issues-releases-deployments)). 0.77.0 was excluded separately, and the floor now implies it: on it a `PullRequest`, `Collaborator` or `UserRepository` whose create outcome is unknown shows `Creating` forever instead of `CreateOutcomeUnknown`, so nothing prompts anyone to act ([#758](https://github.com/krateo-platformops/oasgen-provider/issues/758), fixed in 0.78.0; [below](#a-cr-stuck-after-an-unknown-create)). The chart declares this as `krateo.io/requires-oasgen-provider: ">= 1.14.0"` in `Chart.yaml`. The annotation exists since 0.15.0; chart 0.17.0 to 0.21.0 declare `>= 0.76.0, != 0.77.0`, which understates the need. The Krateo installer's floor gate reads it and refuses to pin this chart beside an oasgen-provider that violates it. A plain `helm install` checks nothing. oasgen-provider has also retracted 0.77.0 itself ([retracted-versions.yaml](https://github.com/krateo-platformops/oasgen-provider/blob/main/retracted-versions.yaml), [#784](https://github.com/krateo-platformops/oasgen-provider/pull/784)), so the installer refuses a 0.77.0 pin whichever chart sits beside it. An earlier floor, 0.61.0, is where oasgen-provider refuses to uninstall a generated CRD whose instances it cannot count when a RestDefinition is removed ([#576](https://github.com/krateo-platformops/oasgen-provider/issues/576)); below it, narrowing `kinds` or uninstalling the chart can cascade-delete live CRs ([below](#keeping-a-repository-when-its-cr-is-deleted)).
 Before that the floor was 0.52.0, which adds `RestDefinition.spec.serverURL`, which `githubBaseUrl` sets for GitHub Enterprise
 (below it the field would be dropped silently and requests would reach api.github.com). Before
 that the floor was 0.38.0, where the `GitRef` pattern admission guard reaches the generated CRD. `GitRef`'s
 create resolves its base sha with `dependentLookups`, a primitive that landed in 0.36.0.
-25 of the 32 kinds also set `compareScope: updatable`, a value
+27 of 34 kinds also set `compareScope: updatable`, a value
 `RestDefinition` CRDs below 0.23.0 reject on apply so their kinds never appear — the
-earlier floor, now subsumed by 1.8.6.
+earlier floor, now subsumed by 1.14.0.
 
-Nothing else is required. The chart renders 32 ConfigMaps and 32 RestDefinitions and
+Nothing else is required. The chart renders 34 ConfigMaps and 34 RestDefinitions and
 nothing more: there is no Deployment, no Service and no image of its own to pull. Every
 verb of every kind is a native call to `api.github.com`, made by the
 rest-dynamic-controller oasgen-provider generates.
@@ -72,7 +72,7 @@ A classic token needs `repo`; a fine-grained token needs the organization permis
 token scoped for one repository's settings drives those kinds and fails on `Repository`
 alone.
 
-The 32 kinds spread the same way: a single PAT can drive the whole chart, but the rights
+The 34 kinds spread the same way: a single PAT can drive the whole chart, but the rights
 it needs grow with the groups you actually use.
 
 | kinds | what the token must be allowed to do | classic scope |
@@ -104,14 +104,14 @@ session (keycloak-provider-kog), running this chart's `PullRequest` kind with a 
 scoped to a single repository.
 
 Then one Configuration per kind. They may all share a name — the kind is implied by the
-resource that references it — which is why `chart/samples/configurations.yaml` ships 31
-of the 32 under the same `github-blueprints-config` — all but `UserRepository`, whose
+resource that references it — which is why `chart/samples/configurations.yaml` ships 32
+of the 34 under the same `github-blueprints-config` — all but `UserRepository`, whose
 repositories are created in the token's own account, so it gets its own Configuration
 carrying the intended user's token:
 
 ```yaml
 apiVersion: github.krateo.io/v1alpha1
-kind: RepositoryConfiguration    # one of 32: TeamConfiguration, RepoRulesetConfiguration,
+kind: RepositoryConfiguration    # one of 34: TeamConfiguration, RepoRulesetConfiguration,
                                  # LabelConfiguration, EnvironmentConfiguration,
                                  # CustomPropertyConfiguration, …
 metadata:
@@ -142,12 +142,12 @@ is created and stored by an operator, never handled by the browser or snowplow.
 ## Create the destination repository
 
 `Repository` creates the repo every other repository-scoped kind then configures, so it
-comes **first**. Like all 32 kinds it is fully native: create (`POST /orgs/{org}/repos`)
+comes **first**. Like all 34 kinds it is fully native: create (`POST /orgs/{org}/repos`)
 and get/update (`GET`/`PATCH /repos/{org}/{name}`) go straight to
 `api.github.com`. See `chart/samples/test-repository.yaml`:
 
 ```yaml
-apiVersion: github.krateo.io/v1alpha1
+apiVersion: github.krateo.io/v2022-11-28
 kind: Repository
 metadata:
   name: test-demo-destination
@@ -208,6 +208,26 @@ Five things to know before you apply it:
 [Keeping a repository when its CR is deleted](#keeping-a-repository-when-its-cr-is-deleted).
 The full spec/status field list is in [api](./api.md).
 
+### `custom_properties` is create-only
+
+`spec.custom_properties` (an open object of property name to value) is sent in the create body (`POST /orgs/{org}/repos`)
+and is not part of the update body (`PATCH /repos/{org}/{name}`). It takes effect only when the repository is created.
+Measured on oasgen-provider 1.11.0 (kind, fake GitHub, 2026-12-07), editing it on an existing `Repository` shows:
+
+- Within about 1 s the controller sends one `PATCH` carrying only the updatable fields at their current values
+  (`default_branch`, `description`), with no `custom_properties`. Every spec edit sends this one `PATCH`.
+- Then `Ready=False`, reason `SpecChangeOutsideCompareScope`, message `spec.custom_properties changed at generation 3;
+  spec.custom_properties is outside this kind's compareScope, so the change is never compared; revert it or widen
+  compareScope`. It held for 420 s with no change, `Synced` stayed `True`, and GitHub still held the original value.
+- `UpdateBodyComplete` stays `True` ("0 of 2 request-body paths were pruned from the last update"). It does not mention
+  `custom_properties`, because that field is not an update-body path.
+- Reverting the edit sends one more `PATCH` of the same two fields and `Ready` returned to `True` after 17 s.
+
+To set or change custom property values on an existing repository, use the `RepoCustomPropertyValue` kind (one CR per
+property per repository, see [RepoCustomPropertyValue](#repocustompropertyvalue--one-property-of-one-repository)); leave
+`spec.custom_properties` for the values a repository should have from its creation. See
+[Held Ready reasons](#held-ready-reasons-classified-terminal).
+
 ### Keeping a repository when its CR is deleted
 
 Annotate the CR:
@@ -227,7 +247,7 @@ external object **whatever the deletion policy says**. From 0.85.2 (unstructured
 v1.30.0) `orphan` wins over every management policy: the controller releases the finalizer
 without calling GitHub. Measured live on 2026-11-25 with a `Repository` carrying both
 annotations: on 0.84.0 the controller sent `DELETE` and the repository was deleted; on 0.94.0 it
-sent nothing and the repository stayed. This chart supports oasgen-provider from 1.8.6, so on a
+sent nothing and the repository stayed. This chart supports oasgen-provider from 1.14.0, so on a
 cluster that may run an older version, still never set `observe-delete` on a CR you protect with
 `orphan`.
 The annotation must be on the CR **before** it is deleted. The portal's builder-publish chart sets it on the `Repository` it
@@ -310,11 +330,11 @@ and lifts `sha`/`html_url` to the root with `responseTransform`s, and drops a st
 on create with `requestTransform: del(.sha)` — the `status.sha` the update and delete
 bodies need is auto-populated, so no pre-call read is required.
 
-What is left in the chart is 32 native kinds and no runtime component at all.
+What is left in the chart is 34 native kinds and no runtime component at all.
 
-## The other 31 kinds
+## The other 33 kinds
 
-`Repository` creates the destination; the other 31 kinds cover the rest of a repository's
+`Repository` creates the destination; the other 33 kinds cover the rest of a repository's
 and an organization's configuration. They share a shape — reference a
 `<Kind>Configuration`, name the target with GitHub's own path parameters (`owner`/`repo`,
 or `org`), set the fields, apply — and every verb of every one of them is native
@@ -344,7 +364,7 @@ declares it a set, and its order does not matter on oasgen-provider 0.62.0 or la
 | `OrgMembership` | a user's membership of the organization | — |
 
 ```yaml
-apiVersion: github.krateo.io/v1alpha1
+apiVersion: github.krateo.io/v2022-11-28
 kind: Team
 metadata:
   name: test-platform-engineering
@@ -396,7 +416,7 @@ $ kubectl get teams.github.krateo.io test-platform-engineering -n krateo-system 
 | `Autolink` | a ticket-reference → URL rule | `Repository` |
 
 ```yaml
-apiVersion: github.krateo.io/v1alpha1
+apiVersion: github.krateo.io/v2022-11-28
 kind: RepoRuleset
 metadata:
   name: test-demo-protect-main
@@ -553,7 +573,7 @@ spec:
 | `Workflow` | the enabled state of a committed workflow file | the file committed in the repository |
 
 ```yaml
-apiVersion: github.krateo.io/v1alpha1
+apiVersion: github.krateo.io/v2022-11-28
 kind: ActionsVariableRepo
 metadata:
   name: test-demo-registry-var
@@ -626,7 +646,7 @@ spec:
 | `RepoDeployment` | an immutable deployment record | `Repository` (+ `Environment` if the target is gated) |
 
 ```yaml
-apiVersion: github.krateo.io/v1alpha1
+apiVersion: github.krateo.io/v2022-11-28
 kind: Issue
 metadata:
   name: test-demo-issue
@@ -740,7 +760,7 @@ spec:
     `desc`) are optional. They are sent on this list request through an explicit `requestFieldMapping`
     on the findby verb, which keeps them working on oasgen-provider 1.9.0, where same-named auto-fill stops. They only reorder it. The walk reads
     every page, so they cannot exclude a pull request. There is no default: leave them out and GitHub
-    applies its own order. They take effect only while the pull request is being found (on create or adopt). Changing them on an existing PullRequest has no effect. From oasgen-provider 1.8.1 it is reported as Ready=False with reason SpecChangeOutsideCompareScope, and reverting the change clears it. that state is classified as terminal ([Held Ready reasons](#held-ready-reasons-classified-terminal)).
+    applies its own order. GitHub's own text says `long-running` also limits the results to pull requests open for more than a month; a pull request opened seconds earlier was still listed with `sort=long-running` on 2026-12-07 (one probe; the older-than-a-month half was not tested, [#203](https://github.com/krateo-blueprints/github-provider-kog/issues/203)). They take effect only while the pull request is being found (on create or adopt). Changing them on an existing PullRequest has no effect. From oasgen-provider 1.8.1 it is reported as Ready=False with reason SpecChangeOutsideCompareScope, and reverting the change clears it. that state is classified as terminal ([Held Ready reasons](#held-ready-reasons-classified-terminal)).
   - Up to chart 0.14.0 the list included them, so a new CR for a pair that had an older
     closed or merged pull request adopted that old one. It reported Ready with the old
     number, and the pull request it was written for was never opened. A create that never
@@ -811,11 +831,13 @@ spec:
 | kind | what it manages | apply after |
 |---|---|---|
 | `CustomProperty` | an org custom-property definition | — |
+| `RepoCustomPropertyValue` | one org custom property on one repository | `Repository`, `CustomProperty` |
+| `RepoTopics` | the whole topic set of one repository | `Repository` |
 | `CodeSecurityConfig` | an org code-security baseline | — |
 | `AutomatedSecurityFixes` | Dependabot security updates on a repository | `Repository` |
 
 ```yaml
-apiVersion: github.krateo.io/v1alpha1
+apiVersion: github.krateo.io/v2022-11-28
 kind: CustomProperty
 metadata:
   name: test-demo-tier
@@ -860,6 +882,158 @@ spec:
   status schema to be derived from. `AutomatedSecurityFixes` is covered precisely because
   its `GET` does return a body (`enabled`, `paused`) ([overview](./overview.md)).
 
+#### `RepoCustomPropertyValue` — one property of one repository
+
+A `CustomProperty` defines a property for the organization; a `RepoCustomPropertyValue` sets that property on one
+repository. **One CR per property per repository** (spec `owner`, `repo`, `property_name`). Apply it **after** the
+`Repository` it names and after the `CustomProperty` that defines the property.
+
+```yaml
+apiVersion: github.krateo.io/v2022-11-28
+kind: RepoCustomPropertyValue
+metadata:
+  name: test-demo-service-tier
+  namespace: krateo-system
+spec:
+  configurationRef:
+    name: github-blueprints-config
+  owner: krateo-blueprints
+  repo: demo-destination
+  property_name: service-tier
+  value: tier-1          # a string; for a multi_select property use `values: [a, b]` instead
+```
+
+Set **exactly one** of `value` and `values`; the CRD refuses both together and neither
+(`set exactly one of value (a string) or values (a list of strings)`, enforced at admission from oasgen-provider 1.8.4).
+
+| GitHub property type | field | notes |
+|---|---|---|
+| `string`, `single_select`, `true_false` | `value` (string) | a `true_false` value is the string `"true"` or `"false"` |
+| `multi_select` | `values` (list of strings) | `uniqueItems`: the API server refuses a duplicate, as GitHub does |
+
+How it behaves, measured against GitHub on 2026-12-08 (a scratch test org, one throwaway private repository, deleted afterwards)
+and on oasgen-provider 1.11.0 (kind, fake GitHub):
+
+- **Create and update are one `PATCH`** of `/repos/{owner}/{repo}/properties/values`, and GitHub merges: the properties a
+  request does not list are left untouched, so two CRs for two properties of one repository do not interfere. A
+  `requestTransform` wraps the flat spec into GitHub's `{properties: [{property_name, value}]}`.
+- **Property names are case-insensitive at GitHub.** A write maps the name to the schema's spelling and the listing returns
+  that spelling, so a CR may write `property_name` in any case; the kind matches it with `identifierComparison: caseFold`
+  and adopts the existing value without a write. Owner and repository names are case-insensitive too.
+- **Order in `values` does not matter.** GitHub returns `multi_select` values sorted, and oasgen compares `values` as a set
+  (`uniqueItems: true`), so an unsorted `values: [z, x, y]` is sent once and then left alone (0 further `PATCH`es in 360 s).
+- **Unset properties are omitted** from GitHub's listing (not listed as `null`), which is how the controller sees a value
+  as absent. The listing is one unpaged array: 12 of 12 values came back in one response, with no `Link` header.
+- **Delete unsets the value.** Deleting the CR sends the same `PATCH` with `value: null` (GitHub answers 204, also when the
+  value is already unset), and the CR is gone within seconds. Other properties are untouched. The organization's
+  definition is not touched: that is the `CustomProperty` CR. To keep the value on GitHub, annotate the CR with
+  `krateo.io/deletion-policy: orphan` before deleting it (see
+  [Keeping a repository when its CR is deleted](#keeping-a-repository-when-its-cr-is-deleted) for how the annotation works).
+- **An archived repository accepts writes** (204), so a CR for an archived repository converges like any other. A repository
+  that does not exist answers 404.
+- **A value removed directly on GitHub comes back.** The next resync finds it absent and re-sends it: one `PATCH`, then
+  nothing. That took 10 s on oasgen-provider 1.8.6 and 173 s on 1.11.0, so it is bounded by one resync interval (about
+  3 minutes). While it is absent the CR reports `Ready=False` (reason `Creating`) for one observe, so anything waiting on
+  its Ready condition sees a brief flap.
+  The CI layer `cpv` (`hack/oasgen-validate/cpv`, [oasgen-validation](./oasgen-validation.md)) measures the restore against
+  a fake GitHub that behaves as measured: a value changed out of band is put back by exactly one `PATCH`, a value unset out
+  of band by exactly one `PATCH`, an edit of a different property that no CR owns causes none, and nothing is re-sent while
+  the value agrees.
+- **Two CRs for the same repository and property are a user error.** Both report `Ready=True` while the value
+  flips between them; nothing in the CRs shows the conflict.
+
+GitHub's refusals, quoted from the live probes (all HTTP 422; the controller keeps retrying and the CR is not Ready until the
+spec is fixed):
+
+| Cause | GitHub's message |
+|---|---|
+| a property the organization has not defined | `Unexpected property '<name>'` |
+| a value outside a `single_select` or `true_false` property's allowed values | `Value '<value>' is not allowed for property '<name>'` |
+| a value that does not match a string property's regular expression | `Property '<name>' must match regular expression <regex>` |
+| a duplicate inside `values` | `Property '<name>' values must be distinct` |
+| a list sent to a single-valued property | `Property '<name>' values must be strings` |
+| a string sent to a `multi_select` property | `Property '<name>' value must be a list of strings` |
+| the same property twice in one request (not reachable from this kind: one property per CR) | `Updated properties must be unique, found duplicates: <name>, <name>` |
+
+**Delete the value CRs before their `CustomProperty`.** When an organization property definition is deleted, GitHub drops
+its value from every repository, and a later `PATCH` for that property (which is what deleting a value CR sends) is refused
+with 422 `Unexpected property`. The kind declares `absenceIsAuthoritative` (`lookupIsComplete`: GitHub lists every value in
+one call; `matchFieldsAreImmutable`: `property_name` is the identifier), but in released oasgen-provider the block is read
+only on create recovery, after a create whose outcome is unknown or whose refusal is unconfirmed; our measurements do not
+exercise that path. Delete verification queries a `get` verb only, and this kind cannot have one. Until the
+oasgen-provider release that carries
+[oasgen-provider#1236](https://github.com/krateo-platformops/oasgen-provider/issues/1236) (delete verification falls back to
+`findby`), a value CR deleted after its `CustomProperty` therefore hangs on that 422 and keeps retrying. Re-creating the
+`CustomProperty` releases it (measured: the CR was released 60–72 s after the schema was back, in two runs). The block is declared now so
+that the fix takes effect with no chart change.
+
+Not measured: a property whose `values_editable_by` is `org_actors` written with a repository-only token, and a `required`
+property (which applies to every repository of the organization).
+
+#### `RepoTopics` — the topic set of one repository
+
+A `RepoTopics` CR holds the **complete** topic set of one repository: **one CR per repository** (spec `owner`, `repo`,
+`names`). Apply it **after** the `Repository` it names. GitHub has a single write, `PUT /repos/{owner}/{repo}/topics`, which
+replaces the whole set, so create, update and delete are that one call; the `Repository` kinds carry no topics field.
+
+```yaml
+apiVersion: github.krateo.io/v2022-11-28
+kind: RepoTopics
+metadata:
+  name: test-demo-destination-topics
+  namespace: krateo-system
+spec:
+  configurationRef:
+    name: github-blueprints-config
+  owner: krateo-blueprints
+  repo: demo-destination
+  names:          # a set: any order
+    - platform
+    - krateo
+    - kubernetes
+```
+
+The CR owns the whole set: a topic added on GitHub is removed again at the next resync, and a topic removed on GitHub is put
+back. To manage a repository's topics from several places, do not use this kind.
+
+What admission accepts, so that the CR and GitHub can agree. Each rule is there because GitHub would otherwise rewrite the
+value (the CR would then differ from GitHub for ever) or refuse it (the controller would retry for ever). All measured
+against GitHub on a throwaway repository, 2026-12-20:
+
+| Rule on `names` | why |
+|---|---|
+| each item matches `^[a-z0-9][a-z0-9-]{0,49}$` | GitHub lowercases (`Beta-Upper` is stored as `beta-upper`); answers 422 for an underscore, for a leading hyphen and for more than 50 characters; a leading digit and exactly 50 characters are accepted |
+| at most 20 items | GitHub answers 422 for 21; 20 are accepted |
+| no duplicates (`uniqueItems`) | GitHub de-duplicates (`dup, dup, solo` is stored as `dup, solo`), so a duplicate would read as drift |
+| at least one item (`minItems: 1`) | a repository with no topics answers 200 `{"names":[]}`, which this kind reads as absent. A CR that wants no topics is a deleted CR |
+
+How it behaves:
+
+- **The order of `names` does not matter.** GitHub chooses the order of the names it returns: it is not the order of the
+  `PUT` and not always alphabetical (a set sent in two orders came back as `aardvark, kubernetes, kog-probe-aa1-unique,
+  kog-probe-zq7-unique` both times, while `GET /repos` listed the same set alphabetically). The asset declares
+  `names` with `uniqueItems: true` on scalar items, which oasgen reads from the update verb's body and compares as a set
+  (oasgen-provider 1.14.0 and 1.17.0, `collectSetTypedArrayPaths`), and which the CRD carries as `x-kubernetes-list-type:
+  set`. Without it the array would be compared position by position and the CR would `PUT` again at every resync
+  ([oasgen-provider#617](https://github.com/krateo-platformops/oasgen-provider/issues/617)). `status.names` shows the
+  order GitHub returned.
+- **No identifiers.** The repository is the key and is in the path, like `AutomatedSecurityFixes`. Two CRs for one
+  repository are a user error: each `PUT` replaces the other's set.
+- **Absence is an empty list.** An existing repository with no topics answers `200 {"names":[]}`, never 404, so the `get`
+  verb's `notFoundBody` is `(.names | length) == 0`. A repository that does not exist answers 404.
+- **Delete clears every topic.** GitHub has no DELETE; deleting the CR sends `PUT {"names": []}`. To keep the topics on
+  GitHub, annotate the CR `krateo.io/deletion-policy: orphan` before deleting it (see
+  [Keeping a repository when its CR is deleted](#keeping-a-repository-when-its-cr-is-deleted)).
+- **GitHub's own limits are the CR's limits.** The vendor description declares no pattern, no `minItems` and no `maxItems`;
+  these are narrower on purpose and recorded in the asset. A topic GitHub would accept but this pattern refuses (none was
+  found) would have to be set on GitHub.
+
+The CI layer `topics` (`hack/oasgen-validate/topics`, a fake GitHub that returns the names in a different order from the
+`PUT`) checks the single `PUT` at create, the absence of further `PUT`s over several resyncs, the restore after an
+out-of-band removal, an update, the clearing `PUT` at delete, and the six admission refusals
+([oasgen-validation](./oasgen-validation.md)).
+property (which applies to every repository of the organization).
+
 ## Held Ready reasons (classified terminal)
 
 `CorrelationTokenMissing`, `SpecChangeNoUpdateVerb`, `SpecChangeOutsideCompareScope` and `CreateRefusedPersistently` are
@@ -885,10 +1059,10 @@ descriptions above are from their source.
 
 | Reason | What triggers it for this chart's kinds | How to clear it | Measured |
 |---|---|---|---|
-| `SpecChangeOutsideCompareScope` | Editing, after creation, a field the controller does not compare: `Issue` `issue_field_values`; `PullRequest` `sort`/`direction` | Revert the edit (the CR returns to `Ready=True`) | `Issue` `issue_field_values`: yes (kind, 2026-12-06). `PullRequest` `sort`/`direction`: no, reported as `SpecChangeOutsideCompareScope` (measured on 1.8.2 only) |
+| `SpecChangeOutsideCompareScope` | Editing, after creation, a field the controller does not compare: `Issue` `issue_field_values`; `PullRequest` `sort`/`direction`; `Repository` `custom_properties` | Revert the edit (the CR returns to `Ready=True`) | `Issue` `issue_field_values`: yes (kind, 2026-12-06). `PullRequest` `sort`/`direction`: no, reported as `SpecChangeOutsideCompareScope` (measured on 1.8.2 only); `Repository` `custom_properties`: yes (kind, 1.11.0, 2026-12-07) |
 | `SpecChangeNoUpdateVerb` | Editing a spec field of `DeployKey` or `RepoDeployment` that the controller does not compare | Revert the edit | yes, `DeployKey` `spec.title` and `RepoDeployment` `spec.description`, 1.8.6 and 1.8.7 (kind, 2026-12-06) |
 | `CorrelationTokenMissing` | Not described here beyond the release's terminal semantics | Not measured | No |
-| `CreateRefusedPersistently` | Every create of the CR answered with a refusal (a `DeployKey` create answered 422) for one hour of wall-clock time (upstream's `DefaultCreateRefusalReportAfter`) | Per upstream, it clears when the vendor starts accepting the create, with no spec change; not measured here | yes, `DeployKey`, 1.8.7 (kind, 2026-12-06): reported 3721 s after Ready's `lastTransitionTime` (see below) |
+| `CreateRefusedPersistently` | Every create of the CR answered with a refusal (a 400, 401, 404 or 422; for example a `DeployKey` create answered 422) for one hour, counted from the annotation `krateo.io/create-refused-since` that the controller writes at the first refused create (upstream's `DefaultCreateRefusalReportAfter`) | It clears when the vendor accepts the create, with no spec change; the CR returns to `Ready=True` (the annotation stays, see below) | yes, `DeployKey` and `PullRequest`, oasgen-provider 1.14.0 (GitHub CI, kind, fake vendor, 2026-12-09, run 48192874932): reported 3706 s after the annotation, cleared 20 s after the vendor accepted (see below) |
 
 Measured by this repo (kind, in-cluster fake vendor, 2026-12-06), identical on oasgen-provider 1.8.6 and 1.8.7:
 - `Issue` `issue_field_values` edited after creation reports `Ready=False`/`SpecChangeOutsideCompareScope`; nothing is
@@ -898,14 +1072,26 @@ Measured by this repo (kind, in-cluster fake vendor, 2026-12-06), identical on o
   within 1 s; it held for 300 s with nothing sent to GitHub; reverting the edit returned the CR to `Ready=True`.
 - `kubectl wait --for=condition=Ready --timeout=120s` on a CR held in `SpecChangeNoUpdateVerb` ran to its 120 s timeout
   (exit 1) on both versions, for `DeployKey` and `RepoDeployment`.
-- `CreateRefusedPersistently` measured on oasgen-provider 1.8.7 (kind, fake vendor, 2026-12-06): a `DeployKey` whose every
-  create was answered 422 reported `CreateRefusedPersistently` 3721 s after its Ready condition's `lastTransitionTime`
-  (upstream's threshold is one hour of wall-clock refusal, `DefaultCreateRefusalReportAfter`). There were 130 create attempts
-  before it appeared, and retries continued after it (2 in the next 60 s). There was no `Ready=Unknown` during the window,
-  and `lastTransitionTime` stayed constant. The earlier 20-minute non-result is superseded. Caveat: per upstream, the hour is
-  anchored on Ready's `lastTransitionTime`, so any `Ready=Unknown` (an observe error) restarts it; upstream plans to anchor it
-  on a write-once annotation instead. How to clear it: per upstream, it clears when the vendor starts accepting the create,
-  with no spec change; that is not measured here.
+- `CreateRefusedPersistently` measured on oasgen-provider 1.14.0 (GitHub CI, kind, in-cluster fake vendor, 2026-12-09, workflow
+  run 48192874932, the `crp` layer of `oasgen-validate`, 11 of 11 expectations pass). The hour is anchored on the annotation
+  `krateo.io/create-refused-since` (RFC3339, one-second resolution), not on Ready's `lastTransitionTime`. The annotation is
+  written by the first refused create, once: its value equals the time of the first refused POST in the vendor's log to
+  within the one-second rounding (0.4 s), and it never changed or disappeared in 378 samples taken every 10 s over the whole
+  run, including after the vendor started accepting. A `DeployKey` whose every create was answered 422 reported
+  `CreateRefusedPersistently` 3706 s after the annotation (never before 3600 s), after 129 refused create POSTs; the
+  controller retries on every resync, so the report lands up to a resync after the hour. An observe error does not move the
+  clock: a `PullRequest` refused the same way had its findby listing answered 500 for about 300 s from 1200 s after its
+  annotation (13 listing 500s served; Ready went `Unknown`/`ObserveFailed`, 18 samples), the annotation stayed the same, and the
+  report still arrived 3706 s after the annotation, not an hour after the `Unknown`. A `DeployKey` has no findby, so only a
+  findby kind (`PullRequest`) can have an observe error. Clearing: once the fake accepted the create (201) the `DeployKey`
+  was `Ready=True` after 20 s with `metadata.generation` unchanged (no spec change), and the controller wrote
+  `krateo.io/external-create-succeeded` (3708 s after the annotation); `krateo.io/create-refused-since` remained, because
+  nothing clears it, and a later success stamp makes it historical. A control `DeployKey` whose creates were accepted from
+  the start never received the annotation and never reported the reason. The earlier 1.8.7 measurement (3721 s after Ready's
+  `lastTransitionTime`, 130 attempts) was taken against the wrong clock and is superseded: the annotation shipped in
+  oasgen-provider 0.96.0, so it applies to every supported version (>= 1.14.0). Caveat from upstream's source, not measured here:
+  an unparsable annotation reads as "not yet", and a CR that was already `Ready=False` for another reason before its creates
+  failed is still timed from the annotation, which starts at the first refused create.
 - `CorrelationTokenMissing` was not measured.
 
 Deleting and recreating the CR does not clear the state safely for these kinds:
@@ -927,7 +1113,7 @@ Revert the edit to clear `SpecChangeOutsideCompareScope` / `SpecChangeNoUpdateVe
 
 ```console
 $ # oasgen should generate a CRD per kind, plus a <Kind>Configuration CRD for each
-$ kubectl get crd | grep -c github.krateo.io     # 64 = 32 kinds + 32 Configurations
+$ kubectl get crd | grep -c github.krateo.io     # 68 = 34 kinds + 34 Configurations
 $ kubectl get restdefinitions.ogen.krateo.io -n krateo-system
 $ # and a rest-dynamic-controller Deployment per kind it has reconciled
 $ kubectl get deploy -n krateo-system \
@@ -935,7 +1121,7 @@ $ kubectl get deploy -n krateo-system \
 ```
 
 Every Deployment that shows up there was generated by oasgen-provider, because the chart
-ships none of its own: the release renders 32 ConfigMaps and 32 RestDefinitions and
+ships none of its own: the release renders 34 ConfigMaps and 34 RestDefinitions and
 nothing else.
 
 Four RestDefinitions carry `SchemaWarnings` Warning events (and `status.schemaWarnings`) on
@@ -1286,7 +1472,7 @@ it is released within 10 s with the event, as for a readable credential.
 To trace what a kind's controller does against GitHub, set the opt-in
 `krateo.io/connector-verbose: "true"` annotation on a single CR and read that kind's own
 controller's logs. There is one log to check per kind and no second place to look: with all
-32 kinds native, nothing sits in front of them. The annotation works only on the CR being
+34 kinds native, nothing sits in front of them. The annotation works only on the CR being
 reconciled: the controller reads it from that object, so setting it on a RestDefinition does
 nothing (oasgen-provider#552).
 
@@ -1446,3 +1632,29 @@ Known issues in 1.8.2:
   "Why the examples use qualified resource names" near the top of this page. A future oasgen change
   ([oasgen-provider#1084](https://github.com/krateo-platformops/oasgen-provider/issues/1084),
   unreleased) drops that category.
+
+### A create that succeeded but whose status write was lost
+
+oasgen-provider 1.10.0 added a generation warning, `ObserveAddressedByCreatePopulatedStatus`. It fires for a kind when every `get` and `findby` route is addressed by a status field that only the create response fills in. The risk it names: the create reaches GitHub, the status write fails, and the next observe cannot build its request, so the object at GitHub is not tracked by any CR. Rendering this chart on 1.10.0 raises it for 15 kinds (measured 2026-12-07: the CRDs are identical to 1.9.0, 64 of 64; findings went from 7 to 22, all 15 new ones of this code). It is a render-time warning, not a runtime failure, and no CRD changes ([#194](https://github.com/krateo-blueprints/github-provider-kog/issues/194)).
+
+This is not the window of [A CR stuck after an unknown create](#a-cr-stuck-after-an-unknown-create). There the create got no answer and the CR stops at `CreateOutcomeUnknown`. Here the create was answered with success and only the status write after it was lost, so recovery enters create again, and the symptom is on GitHub, not on the CR: either a second object or a refused create. oasgen-provider traced this in source and has not seen it live; the per-kind outcomes below come from what GitHub does with a repeated create, measured as dated.
+
+| kind | outcome after a lost status write | why | status / plan |
+|---|---|---|---|
+| `Repository` | none in the normal case; a loop only if GitHub normalised the name | the get maps `name` from `status.name`, but the runtime falls back to `spec.name` when it is absent. A normalised name is refused with 422 (names are unique) | false positive, fixed upstream in oasgen-provider 1.11.0 ([#1198](https://github.com/krateo-platformops/oasgen-provider/issues/1198)); the warning goes away there |
+| `Autolink` | create refused, CR does not become ready, the autolink stays at GitHub untracked (a loop, not a duplicate) | `key_prefix` is unique per repository (identical POST refused, measured 2026-11-14) | planned: a `findby` on `key_prefix`; needs oasgen-provider 1.12.0 (see below). Not shipped; draft [#195](https://github.com/krateo-blueprints/github-provider-kog/pull/195) |
+| `RepoRuleset` | same loop | `name` is unique ("Name must be unique", measured 2026-11-14) | planned: a `findby` on `name` over own rulesets only (`includes_parents=false`); 1.12.0. Not shipped; draft [#196](https://github.com/krateo-blueprints/github-provider-kog/pull/196) |
+| `Milestone` | same loop | `title` is unique per repository (measured 2026-11-14). A **closed** milestone also blocks the title: 422 `already_exists`, measured 2026-12-07 | planned: a `findby` on `title` over all states; 1.12.0. Not shipped; draft [#197](https://github.com/krateo-blueprints/github-provider-kog/pull/197) |
+| `DeploymentBranchPolicy` | no duplicate and no loop: GitHub returns the existing policy | a branch and a tag policy can share a name, so `name` alone is not unique, but name plus type is: a repeated create returned the existing policy, and the list still showed 2 (measured 2026-12-07 on a throwaway repository) | no lookup, by owner decision. The warning stays on this kind as a known false alarm |
+| `CodeSecurityConfig` | create refused, config stays at GitHub untracked (a loop, not a duplicate) | names are unique per organization, so a repeated create is refused | blocked: GitHub's list paginates only by `Link`-header cursors, which oasgen cannot follow yet ([#1200](https://github.com/krateo-platformops/oasgen-provider/issues/1200)). A first-page-only lookup was rejected on purpose: it would silence the warning and still lose configs past the first 100 |
+| `Issue`, `RepoDeployment`, `Release` (draft) | **a duplicate at GitHub**; the CR tracks one object and the other is tracked by nothing | GitHub accepts an identical second create (measured 2026-11-14: 2 objects each; a published `Release` is refused by `tag_name`) | none possible: there is no unique key to look up. See [Work tracking](#work-tracking--issues-releases-deployments) |
+| `RepoWebhook` | a repeat of an identical body is refused (a loop); a second hook is possible only when the body differs | identical `RepoWebhook` POST refused, 1 object (measured 2026-11-14). `url` alone is not unique | none planned |
+| `OrgWebhook` | not measured; expected to follow `RepoWebhook`, but the org-level create was not tested | org-level writes were not measured on 2026-11-14 | none planned |
+| `DeployKey`, `OrgRuleset`, `RunnerGroup`, `Team` | **unknown**: whether GitHub refuses or duplicates a repeated create has not been measured for these | `DeployKey`: deploy keys are disabled in the test organization. `OrgRuleset`, `RunnerGroup`, `Team`: org-level creates were not measured. A `Team` slug is derived by GitHub and is not a spec field | undecided; do not assume either outcome |
+
+Notes:
+
+- **What an operator sees.** On a loop kind the CR is not ready, each resync sends a create that GitHub refuses (4xx), and the object already exists at GitHub with no CR status pointing at it. (This is inferred from GitHub refusing a repeated create, measured as dated in the table; the lost-status-write window itself has not been reproduced.) On a duplicate kind the CR reports `Ready=True` and nothing mentions the extra object. Compare the objects at GitHub with your CRs, as the guidance under [Work tracking](#work-tracking--issues-releases-deployments) says for duplicates created on older releases. Upgrading does not remove a duplicate that already exists.
+- **Cleaning up a duplicate.** Delete the surplus object at GitHub by hand, keeping the one the CR tracks (its identifier is on `status`). If you cannot tell which one the CR tracks, compare `status.number` or `status.id` with the objects. For a CR that is stuck rather than duplicated, use [A CR stuck after an unknown create](#a-cr-stuck-after-an-unknown-create), where, if GitHub has the object, you "write its identifier to the CR's status" (measured on `Issue`, 0.76.0).
+- **Why the planned lookups wait for 1.12.0.** A `findby` matches only on the RestDefinition's `identifiers`, and those are immutable on a deployed cluster, so switching them to a spec key would be refused by `helm upgrade`. oasgen-provider is adding per-verb match keys ([#1201](https://github.com/krateo-platformops/oasgen-provider/issues/1201), in 1.12.0): a `findby` gets its own match set, and `identifiers` stays as it is. For this chart that is a verb append, which admission allows, so no migration is needed. Until 1.12.0 ships and the three drafts land, those three kinds behave as the table says.
+- **Rule kept.** There is no `findby` on a key GitHub does not keep unique, because a wrong match would adopt someone else's object.

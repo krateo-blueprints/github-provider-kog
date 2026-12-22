@@ -319,6 +319,17 @@ def main(root="."):
                 "%s: %s findby must send the static query `%s=%s`, found %s.\n    %s"
                 % (template, kind, query, required, found if found is not None else "none", why))
 
+    # RepoTopics: `names` must be a SET in the PUT request body. oasgen compares an array as a set only when the OAS request
+    # body declares `uniqueItems: true` on scalar items (SetTypedArrayPaths, from the update verb; nothing else engages it,
+    # and GitHub's own OAS does not declare it). Without it the array is compared positionally and, because GitHub returns the
+    # names in its own order, the CR would PUT again at every resync (oasgen-provider#617). Not under a oneOf (#1232).
+    topics = yaml.safe_load(open(root + "/chart/assets/repotopics.yaml"))
+    body = topics["paths"]["/repos/{owner}/{repo}/topics"]["put"]["requestBody"]["content"]["application/json"]["schema"]
+    names = (body.get("properties") or {}).get("names") or {}
+    if names.get("uniqueItems") is not True or (names.get("items") or {}).get("type") != "string" or "oneOf" in body:
+        failures.append("chart/assets/repotopics.yaml: PUT body `names` must be a top-level property of a plain object schema "
+                        "with `uniqueItems: true` and string items, or the topics are compared positionally and re-PUT forever")
+
     if failures:
         print("drift-invariant check FAILED:\n")
         for f in failures:

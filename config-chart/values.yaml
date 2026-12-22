@@ -1,16 +1,31 @@
 # Default values for github-provider-kog-config.
 #
-# Renders one RepositoryConfiguration and one PullRequestConfiguration in the release namespace.
+# Renders one <Kind>Configuration per entry of `kinds` in the release namespace (by default a
+# RepositoryConfiguration and a PullRequestConfiguration).
 # Install it only after github-provider-kog is Ready, and only where that chart's `kinds` includes
-# Repository and PullRequest: otherwise these kinds are not served and the render fails.
+# every kind listed here: otherwise those kinds are not served and the render fails.
 #
 # When installed as a Krateo component, the CDC generates this chart's CRD from values.schema.json,
 # so keep values flat.
 
+# The kinds to render a Configuration for: one <Kind>Configuration per entry, with the same metadata
+# and spec. Use the same names as github-provider-kog's `kinds` (Repository, CustomProperty,
+# RepoCustomPropertyValue, ...); the allowed names are the 34 in that chart's values.schema.json.
+# Every listed kind must also be rendered by github-provider-kog's `kinds` in the same cluster:
+# oasgen-provider generates a Configuration CRD only for served kinds, so a kind that is not served
+# has no <Kind>Configuration CRD and the render fails. The "install only after github-provider-kog
+# is Ready" note above applies.
+# Examples:
+#   parent cluster reading its own Secret:  kinds: [CustomProperty]  (with its own secretName)
+#   tenant child:  kinds: [Repository, PullRequest, RepoCustomPropertyValue]
+kinds:
+  - Repository
+  - PullRequest
+
 # The API group of the Configuration kinds. Must match github-provider-kog's resourceGroup.
 resourceGroup: github.krateo.io
 
-# The name both Configurations carry. builder-publish references this name by default.
+# The name every Configuration carries. builder-publish references this name by default.
 configurationName: github-blueprints-config
 
 # The Secret holding the GitHub token, in the release namespace. This chart does not create it.

@@ -12,17 +12,17 @@ jobs:
   pinned-uses:
     permissions:
       contents: read
-    uses: krateo-blueprints/charts/.github/workflows/pinned-uses.yaml@dfd2fde56249748002d2ce46613279c3ea2ff5b5 # 1.14.1
+    uses: krateo-blueprints/charts/.github/workflows/pinned-uses.yaml@b93c2a34f240cbc85e9e3f22e7c8df7d89eba74c # 1.15.2
 
   # krateo-blueprints/charts REPOSITORY.md: one layout, naming and release standard across the org's
   # provider and operator repositories. Files only: no network, no token.
   repository-standard:
     permissions:
       contents: read
-    uses: krateo-blueprints/charts/.github/workflows/repository-standard.yaml@dfd2fde56249748002d2ce46613279c3ea2ff5b5 # 1.14.1
+    uses: krateo-blueprints/charts/.github/workflows/repository-standard.yaml@b93c2a34f240cbc85e9e3f22e7c8df7d89eba74c # 1.15.2
 
   lint-docs:
-    uses: krateo-platformops/.github/.github/workflows/lint-docs.yaml@ce0789323d6a51a9928d574b420a0e57385c1498 # 2.3.2
+    uses: krateo-platformops/.github/.github/workflows/lint-docs.yaml@2be040f314ed41a61699a6af4b7cc3d401d8845a # 3.10.2
 
   # Two fixes in this chart are ABSENCES — a field removed from an update body so drift can no
   # longer act on it (0.2.2 `name`, 0.3.1 `private`/`visibility`). Nothing in the generated CRD
@@ -133,7 +133,7 @@ jobs:
       # oasgen-provider-crds 1.4.0 (negative control) to refuse at least one RestDefinition. Nothing new
       # is installed: helm is the runner's, as in render_crds.py, and kubectl is the one kind-action set up.
       - run: hack/floor-admit.sh --context kind-cel-admit .
-      # The RUNTIME part of the floor (>= 1.8.6): admission cannot see that a BranchProtection with no protection
+      # The RUNTIME part of the floor (1.8.6, implied by the 1.14.0 floor): admission cannot see that a BranchProtection with no protection
       # field set needs the create requestTransform to run on an empty body. floor-runtime installs
       # oasgen-provider at the floor in this same cluster (floor-admit removed its CRD on exit), points this chart's
       # BranchProtection at a fake GitHub in the cluster and requires a first PUT body of four nulls and a Ready CR;

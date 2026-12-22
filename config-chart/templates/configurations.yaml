@@ -1,7 +1,7 @@
-{{- range $kind := list "RepositoryConfiguration" "PullRequestConfiguration" }}
+{{- range $kind := .Values.kinds }}
 ---
 apiVersion: {{ $.Values.resourceGroup }}/v1alpha1
-kind: {{ $kind }}
+kind: {{ $kind }}Configuration
 metadata:
   name: {{ $.Values.configurationName }}
   namespace: {{ $.Release.Namespace }}

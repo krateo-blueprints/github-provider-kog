@@ -1,7 +1,7 @@
 ---
 type: Runbook
 title: github-provider-kog — upgrading
-description: Upgrades that cross an oasgen-provider immutable field — the pre-roll immutable-field gate across all seven immutable fields read structurally off the live CRD, the orphaned-RestDefinition adoption via Helm TakeOwnership after a partially-applied upgrade, and the PullRequest identifiers migration from [number] to [head, base] (pause the composition-rendered CRs, delete the RestDefinition so Undeploy drops the CRD, unpause to regenerate at the new identity, re-adopt via findby). Validated end-to-end on krateo-057 and krateo-demo.
+description: Upgrades that cross an oasgen-provider immutable field — the pre-roll immutable-field gate across all seven immutable fields read structurally off the live CRD, the orphaned-RestDefinition adoption via Helm TakeOwnership after a partially-applied upgrade, and the PullRequest identifiers migration from [number] to [head, base] (pause the composition-rendered CRs, delete the RestDefinition so Undeploy drops the CRD, unpause to regenerate at the new identity, re-adopt via findby). Validated end-to-end on two clusters of different shape.
 resource: oci://ghcr.io/krateo-blueprints/charts/github-provider-kog
 tags: [krateo, upgrade, migration, oasgen-provider, pullrequest, restdefinition]
 timestamp: 2026-10-30T00:00:00Z
@@ -17,10 +17,83 @@ the RestDefinition stays at its old shape, the CRD and all custom resources keep
 is destroyed. But the new shape never takes until you perform the migration below.
 
 > **This runbook has been executed end-to-end on two clusters of deliberately different shape** —
-> krateo-057 (17 composition-rendered PullRequest CRs across 18 compositions, plus two orphaned RDs from a
-> partially-applied upgrade) and krateo-demo (0 PullRequest CRs, 0 owning compositions, the new kinds
-> arriving owned). Same ordering, same gates, same halt triggers on both; the shape differences are called
-> out inline. Both are now on installer build 0.3.473 at `identifiers: [head, base]`.
+> one with 17 composition-rendered PullRequest CRs across 18 compositions, plus two orphaned RDs from a
+> partially-applied upgrade (below: *the 18-composition cluster*), and one with 0 PullRequest CRs, 0 owning
+> compositions and the new kinds arriving owned (*the empty cluster*). Same ordering, same gates, same halt
+> triggers on both; the shape differences are called out inline.
+
+## Upgrading to the release after 0.25.0: the config chart gains `kinds`
+
+`github-provider-kog-config` gains a `kinds` value: a list of Kind names, the same names as the main chart's `kinds`, with one
+`<Kind>Configuration` rendered per entry. **The default, `[Repository, PullRequest]`, renders byte for byte what 0.25.0
+renders (same documents, same order), so there is no action needed.** There is no floor change and the main chart is unchanged.
+
+Only if you want more: list the kinds in the config chart's `kinds` (see
+[the config chart](./configuration.md#the-config-chart)), and make sure github-provider-kog's `kinds` in the same cluster
+renders each of them first.
+
+## Upgrading to the release after 0.24.0: the new kind `RepoTopics`
+
+The release after 0.24.0 adds one kind, `RepoTopics` (the whole topic set of one repository). It is purely additive: one more
+`RestDefinition` and ConfigMap, so one more controller pod (35 with the default `kinds`), and a `RepoTopicsConfiguration` kind
+that oasgen-provider generates. **There is no floor change**: the set comparison it relies on (`uniqueItems: true` on scalar
+items, read from the update verb's body by `SetTypedArrayPaths`) is in oasgen-provider 1.14.0, the floor, and unchanged in
+1.17.0 (read from the source at both tags; the `topics` layer of `oasgen-validate` measures it at the floor in CI). Nothing
+that exists is changed, so a plain `helm upgrade` is enough and the pre-roll immutable-field gate finds nothing new.
+
+What to do for the kind itself:
+
+- A release that sets `kinds` explicitly renders `RepoTopics` only if you add it to the list. An empty `kinds` (the default)
+  renders it.
+- The config chart (`config-chart/`) carries by default only the `Repository` and `PullRequest` Configurations (it gained a
+  `kinds` value in the release after 0.25.0, see below). A
+  `RepoTopicsConfiguration` is applied like the other 33 (`chart/samples/configurations.yaml` has the new entry).
+- **Before creating a `RepoTopics` CR for a repository that already has topics, list them** (`GET /repos/{owner}/{repo}/topics`)
+  **and put every one in `names`.** The CR is the whole set: the first write replaces what is there, so a topic left out of the
+  CR is removed from the repository. After that, a topic added on GitHub is removed again at the next resync.
+- **Deleting a `RepoTopics` CR removes every topic of the repository** (GitHub has no DELETE; the kind sends `PUT` with an
+  empty list). Annotate the CR `krateo.io/deletion-policy: orphan` first to keep them. Deleting a composition that renders
+  `RepoTopics` deletes the CR, so the same applies.
+- A repository with no topics cannot be declared: `names` needs at least one item, because an empty set reads as absent. Delete
+  the CR to clear the topics.
+
+## Upgrading to the next release: oasgen-provider 1.14.0 first (or in the same edit)
+
+The next release declares `krateo.io/requires-oasgen-provider: ">= 1.14.0"` (0.23.0 declared `>= 1.8.6`). **Apply the
+`oasgen-provider-crds` 1.14.0 chart, and upgrade oasgen-provider to 1.14.0, BEFORE taking this chart version, or in the same
+edit.** The installer's floor gate refuses a pin beside an older oasgen-provider, but a plain `helm upgrade` of this chart
+does not check it.
+
+Why: `Collaborator`, `PullRequest` and `UserRepository` walk their findby with `pagination.type: pageNumber` and now declare
+`response.header: {name: Link, matches: 'rel="next"', absentMeans: lastPage}`. From oasgen-provider 1.14.0 a `pageNumber`
+findby with no `response` end signal is refused at runtime (no short-page rule any more), and the header is read as three
+states: present with `rel="next"` means more pages, present without it means the last page, absent means whatever
+`absentMeans` says (`lastPage` or `indeterminate`, default `indeterminate`). GitHub omits the `Link` header entirely when a
+result fits on one page (measured 2026-12-08: 3 branches and 4 open PRs at `per_page=100` carry none), so `absentMeans:
+lastPage` is what lets a lookup of 100 items or fewer resolve.
+
+The `absentMeans` field does not exist in the `RestDefinition` CRD before 1.14.0, and the `pageNumber` schema there neither
+preserves unknown fields nor declares `additionalProperties`. Against an older CRD the field is therefore **pruned
+silently**: `kubectl` and `helm` report success, nothing warns, and the three kinds then treat every single-page lookup
+(that is, almost every lookup) as Indeterminate. Hence the floor. Upstream:
+[oasgen-provider#1242](https://github.com/krateo-platformops/oasgen-provider/issues/1242).
+
+Symptom of an unpaired roll (this chart on an oasgen-provider below 1.14.0, or new oasgen-provider with the old chart):
+the three kinds sit at `Ready=Unknown` with reason `ObserveFailed`, not `Ready=False`. Read the Warning event on the CR: it
+names the pagination field. On 1.14.0 with the old chart, generation also records the code `PageNumberWithoutEndSignal` in
+the RestDefinition's `status.schemaWarnings`. **Ordinary deletion is unaffected**: a CR of these kinds can still be
+deleted. There is no admission exemption for objects already stored.
+
+Check before the upgrade: oasgen-provider is at 1.14.0 or later, and the live CRD carries the field. This must print the
+property list, with `absentMeans` in it:
+
+```sh
+kubectl get crd restdefinitions.ogen.krateo.io -o json | jq '.spec.versions[].schema.openAPIV3Schema.properties.spec.properties.resource.properties.verbsDescription.items.properties.pagination.properties.pageNumber.properties.response.properties.header.properties | keys'
+```
+
+An empty result or a list without `absentMeans` means the old CRD is still served: do not roll this chart yet. The chart
+has no template guard for this: Helm's `lookup` on a CRD fails the whole render with a Forbidden error for a user who may
+not `get` CRDs, instead of returning empty, so a guard would break installs that do not have that permission.
 
 ## Known issue: chart 0.17.0 to 0.21.0 declare an oasgen-provider floor that is too low
 
@@ -121,7 +194,7 @@ An implementation of this gate lives at `hack/rd-immutable-gate.py` (scoped to a
 seven fields structurally from the live CRD's `x-kubernetes-validations`; self-tests five cases including
 reorder-with-unchanged-set; and refuses to report a pass when zero RestDefinition names pair or when the
 CRD's rule count differs from the expected seven — so a field added by a future oasgen release fails the
-gate loudly instead of going unguarded). Against 0.6.0 vs krateo-057 it exits non-zero and names
+gate loudly instead of going unguarded). Run for 0.6.0 against the 18-composition cluster, it exits non-zero and names
 `pullrequest.identifiers` as the sole violation.
 
 If nothing differs, the upgrade is a plain `helm upgrade`. If a strict field differs, you need the
@@ -139,11 +212,11 @@ rollup cannot either — `status.managed` being **absent** is not evidence that 
 *missing record* of what was applied, which is exactly the condition that produces invisible orphans
 (core-provider#248: absent ≠ empty). Go look at the objects, don't infer from the rollup.
 
-**krateo-057, as of this writing, is in exactly this state.** The self-heal apply (25s after a cdc
+**Example, measured on the 18-composition cluster.** The self-heal apply (25s after a cdc
 restart) created `github-provider-kog-gitref` and `github-provider-kog-repodeployment` at `v0-6-0` —
 both `Ready/Available`, `Synced`, serving `github.krateo.io/v2022-11-28`, **0 instances each** — then hit
 the `pullrequest` identifiers refusal and stopped. The helm release stayed at `github-provider-kog-0.3.2`
-(rev 37, from October 2) because helm records the release only on a *successful* apply; the two RDs
+because helm records the release only on a *successful* apply; the two RDs
 existing at `v0-6-0` are evidence the apply reached them and then stopped, not that anything owns them.
 
 **These orphans need no action — they are adopted on the next successful apply.** The
@@ -160,7 +233,7 @@ pre-annotate. (Source: core-provider, verified against the cdc apply code.)
 partially applied — a fresh install, or any cluster with no pre-existing `pullrequest` CRD to refuse
 against — the new kinds (`gitref`, `repodeployment`) are created **owned** on the first successful apply
 (`meta.helm.sh/release-name = github-provider-kog`, `Ready=True` directly), and there is nothing for
-`TakeOwnership` to adopt because they never existed unowned. Confirmed on krateo-demo: both arrived owned,
+`TakeOwnership` to adopt because they never existed unowned. Confirmed on the empty cluster: both arrived owned,
 no adoption step. So this whole section applies only when you are recovering 057's exact partial-apply
 state; on a clean cluster it is a no-op you can read past.
 
@@ -174,7 +247,7 @@ the delete-and-recreate below; the orphaned RDs and the immutable field are two 
 The `Deployment`→`RepoDeployment` rename left a CRD behind on clusters that had a
 `DeploymentConfiguration`: nothing renders it any more, and no controller reads it. It does not configure
 `RepoDeployment`, which uses `RepoDeploymentConfiguration`. It is harmless, but anyone listing the group
-sees a kind that no longer exists. Measured on krateo-057 with one CR; removed there 2026-11-05.
+sees a kind that no longer exists. Measured on a cluster with one CR, and removed there.
 
 Match the name exactly. `repodeploymentconfigurations` contains `deploymentconfigurations`, so a substring
 match finds the live CRD too, and that one must stay.
@@ -244,10 +317,10 @@ kubectl get pullrequests.github.krateo.io -A \
 - **No composition label → hand-applied.** Nothing re-renders them; skip the pause (step 1) and re-apply
   them yourself from the backup in step 5.
 
-**On krateo-057 they are composition-rendered:** all 17 PullRequest CRs carry
-`krateo.io/composition-kind: BuilderPublish` and are rendered by **17 separate `BuilderPublish`
+**On the 18-composition cluster they were composition-rendered:** all 17 PullRequest CRs carried
+`krateo.io/composition-kind: BuilderPublish` and were rendered by **17 separate `BuilderPublish`
 compositions** (`composition.krateo.io/builderpublishes`, one per `publish-*`, at `v1-8-86`). So the pause
-step applies, against all 17.
+step applied, against all 17.
 
 ### Procedure
 
@@ -260,18 +333,16 @@ to regenerate the CRD; a migration that deletes the CRD and then cannot re-apply
 Do **not** gate on the umbrella's overall `Ready`: a cluster that needs this migration has an umbrella
 `Ready=False` *because of this very component* (the identifier refusal is the unhealthy child), and there
 may be **other, unrelated** unhealthy children too. Assert the stack can apply (`Synced=True`), not that it
-is fully `Ready`. (On krateo-057: the cluster is converged on the 2.13.43 / 0.3.471 roll, umbrella
-`Synced=True`; the only unhealthy children are github-provider-kog itself and the unrelated
-`krateo-audit-worm` chart defect — neither blocks this migration. The installer confirms 057 readiness.)
+is fully `Ready`.
 
 > **The destructive steps degenerate to no-ops on an empty population — there is no separate "empty
 > cluster" variant.** Re-read the live population at pre-flight (do not carry over an earlier survey). If a
 > cluster has **0** PullRequest CRs it has nothing to back up (step 0), no owning compositions to pause
 > (step 1a), nothing to delete or reap (step 2), and no re-adoption to assert (step 6) — those steps find
 > an empty set and pass. What always runs is the three-step spine: **pause the github-provider-kog
-> composition (1b) → delete the RestDefinition (3) → unpause (4)**. krateo-demo ran exactly this reduced
+> composition (1b) → delete the RestDefinition (3) → unpause (4)**. The empty cluster ran exactly this reduced
 > path (0 CRs, 0 BuilderPublish, 0 `deployments.github.krateo.io`, re-read live at pre-flight) and
-> converged in ~2 min; krateo-057 ran all six with the 18-composition pause and 17 per-CR assertions. Walk
+> converged in ~2 min; the 18-composition cluster ran all six with the 18-composition pause and 17 per-CR assertions. Walk
 > the steps and let the empty ones no-op rather than deciding up front which to skip — the ordering, gates,
 > and halt triggers are identical either way.
 
@@ -391,7 +462,7 @@ kubectl get pullrequests.github.krateo.io -A   # expect: no resources (and it st
 > **Expected (not a failure):** each delete emits one controller log line at `ERROR` —
 > `API action delete not found`, `action=delete`. For a kind with no delete verb this is the
 > *intended* path (`return nil` on the next line; the runtime then releases the finalizer, no external
-> call). You will see **one per CR** (17 on krateo-057). **Do not abort the migration on these.** Tell
+> call). You will see **one per CR** (17 on the 18-composition cluster). **Do not abort the migration on these.** Tell
 > whoever is watching the logs beforehand — the message is accurate but delivered at a level that implies
 > something is wrong.
 
@@ -491,7 +562,7 @@ match baseline). Do **not** wait for the umbrella to flip `Ready=True` — it ma
 unrelated reasons (on 057, the `krateo-audit-worm` chart defect is a separate unhealthy child). Check the
 `githubproviderkogs/.../github-provider-kog` child specifically, not the umbrella rollup.
 
-Expect a **one-cycle lag** between the component and the umbrella even on a clean run: on krateo-demo the
+Expect a **one-cycle lag** between the component and the umbrella even on a clean run: on the empty cluster the
 `github-provider-kog` composition went `True/Available` while the umbrella still reported `managed children
 not healthy: githubproviderkogs/.../github-provider-kog`, and cleared on the next reconcile ~25s later.
 Assert on the component reaching `Ready`, then let the umbrella catch up a cycle later — do not read that
@@ -533,7 +604,7 @@ and PullRequest's missing delete verb means no external delete fires regardless.
 procedure for a kind that **does** have a delete verb and you choose to orphan its CRs rather than let the
 finalizers fire: `krateo.io/deletion-policy=orphan` was non-deterministic before `unstructured-runtime`
 v1.6.1 (shipped in oasgen-provider 0.41.0) — the worker could remove the finalizer and still fall through
-to the external delete when its fetch beat the apiserver's reap. (krateo-057 runs oasgen/RDC 0.39.0, which
-is *before* that fix — another reason this migration strips finalizers explicitly rather than orphaning.)
+to the external delete when its fetch beat the apiserver's reap. (On an
+oasgen/RDC older than that, this is another reason to strip finalizers explicitly rather than orphan.)
 Even on 0.41.0+, a single extra finalizer changes the behaviour and nothing warns you. Strip finalizers
 explicitly; do not rely on the annotation.

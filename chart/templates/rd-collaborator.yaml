@@ -100,7 +100,7 @@ spec:
         # mixed case> was listed back with the canonical lowercase login). Under the default `exact` a CR spelling the login in another case never
         # matched the item, so the observe reported absent and issued a PUT every reconcile. `caseFold`
         # compares the identifier (`login`) with strings.EqualFold, in the findby match AND in drift
-        # comparison. Needs oasgen-provider >= 1.5.0 (the chart floor is 1.8.6, which implies it; see docs/configuration.md for older versions).
+        # comparison. Needs oasgen-provider >= 1.5.0 (the chart floor is 1.14.0, which implies it; see docs/configuration.md for older versions).
         # Because the CR keeps its own casing in the create/update/delete path `{login}`, GitHub
         # resolves the mixed-case login on those writes (PUT and DELETE both 204, measured).
         identifierComparison: caseFold
@@ -120,12 +120,23 @@ spec:
         # take. The strategy has existed since oasgen-provider 0.24.0 (#142), well under the chart's
         # 0.38.0 floor — the earlier "only continuationToken" claim was out of date.
         #
-        # End-of-collection is the SHORT-PAGE rule (no `response` block): a page holding fewer than
-        # pageSize items is the last. Deliberately NOT the Link-header signal — GitHub omits the Link
-        # header entirely when the results fit on one page, and a declared-but-absent header is
-        # reported as Indeterminate (an error), which would fail the common single-page case.
-        # Running out of maxPages is likewise Indeterminate, never "not found", so it can never cause
-        # a duplicate create: 50 x 100 = 5000 direct collaborators before the walk gives up.
+        # End-of-collection is GitHub's `Link` header, read as three states (oasgen-provider >= 1.14.0, upstream
+        # https://github.com/krateo-platformops/oasgen-provider/issues/1242). Header present with `rel="next"`:
+        # more pages. Header present without it: the last page. Header ABSENT: `absentMeans` decides, and the
+        # default is `indeterminate` (an error, never "not found"). GitHub omits `Link` ENTIRELY when a result
+        # fits on one page (measured 2026-12-08: 3 branches and 4 open PRs at per_page=100 carry no Link header;
+        # per_page=2 carries rel="next", rel="last"; the last page of a multi-page walk carries only rel="prev",
+        # rel="first"), so without `absentMeans: lastPage` every lookup of 100 items or fewer would be
+        # Indeterminate. A short page ends nothing any more, and a `pageNumber` with no `response` block is
+        # refused at runtime (warning code PageNumberWithoutEndSignal on the RestDefinition status).
+        # Caveat: an intermediary that strips `Link` from page 1 of a multi-page collection makes the walk
+        # report the collection complete.
+        # Header, not `response.body.totalItemsPath`: GitHub's bare-array list endpoints have no total, and the
+        # header branch is immune to page-size clamping (per_page above 100 is clamped to 100 and rel="next"
+        # still follows, measured 2026-12-08), while the body branch derived pages from the requested size.
+        # `absentMeans` does not exist in the RestDefinition CRD before 1.14.0 and is silently pruned there,
+        # which is why the chart's floor is 1.14.0. Running out of maxPages is Indeterminate, never "not
+        # found", so it can never cause a duplicate create: 50 x 100 = 5000 direct collaborators before the walk gives up.
         #
         # `page` is not declared as an OAS parameter and is intentionally NOT added: the paginator
         # sets it on the URL directly. A findby (list) verb's query parameters are not create
@@ -142,6 +153,11 @@ spec:
               sizeIn: query
               sizePath: per_page
               pageSize: 100
+            response:
+              header:
+                name: Link
+                matches: 'rel="next"'
+                absentMeans: lastPage
             maxPages: 50
         fieldMapping:
           # GitHub reports role_name in the DISPLAY vocabulary (read/triage/write/maintain/admin)
