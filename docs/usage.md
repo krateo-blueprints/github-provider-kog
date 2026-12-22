@@ -1023,7 +1023,7 @@ The token is read from `GH_TOKEN` or `GITHUB_TOKEN`, never from an argument, nev
 or a `Link` next page on another host is refused. `--json` prints the result as JSON.
 
 Per repository and key it prints `OK`, `MISSING` (unset), `DIFFERENT` (expected and actual), `NOT DEFINED` (the organization
-has no definition for the key), `REPO NOT FOUND` (the repository does not exist, **or the token cannot see it**) or
+has no definition for the key; an expected `null` is `OK` then), `REPO NOT FOUND` (the repository does not exist, **or the token cannot see it**) or
 `CANNOT STORE` (the expected key or value does not fit GitHub's limits above). A `multi_select` value compares as a set; key
 and repository names compare case-insensitively, values exactly. It always ends with the number of repositories and keys
 checked, and warns when a repository that carries tags is public.
@@ -1037,7 +1037,8 @@ checked, and warns when a repository that carries tags is public.
 `hack/tag-check-test.py` tests it with no network (the HTTP function is injected) and runs in CI in the `kinds-selectable`
 job. It covers each verdict, two-page pagination, a foreign-host next link, a redirect, 403, malformed JSON, the token never
 appearing in output, and that only `GET` is used, and it shows by mutation that a broken comparison, pagination or error
-handling makes a test fail. Not measured: a run against the real GitHub API, and GitHub Enterprise Server.
+handling makes a test fail. Run once, read-only, against a real organization without definitions. Not measured: real tags with
+values, and GitHub Enterprise Server.
 
 #### `RepoTopics` — the topic set of one repository
 

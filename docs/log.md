@@ -19,7 +19,8 @@ from `GH_TOKEN` or `GITHUB_TOKEN`, sends it only to the `--api-url` host and ref
 expected, 1 a difference, 2 could not check (403 and 404 on the values list included). `hack/tag-check-test.py` runs offline with
 an injected HTTP function, in the CI job `kinds-selectable` (no new check name). `docs/usage.md` gains a section on tags as
 custom properties: the mapping, GitHub's limits for keys and values, the order, the two token permissions, and a warning that
-tags on a public repository can be read by anyone. No change to `chart/`. Not run against the real GitHub API.
+tags on a public repository can be read by anyone. No change to `chart/`. Its logic was run once,
+read-only, against a real organization that had no definitions yet; a run that finds real tags is still to come.
 
 ## 2026-12-21 — Config chart gains `kinds`
 

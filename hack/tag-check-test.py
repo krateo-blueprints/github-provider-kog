@@ -271,6 +271,18 @@ def t_storage_limits(m):
     assert v[("alpha", "ok-key_$#")] == "NOT DEFINED"  # storable, just not defined here
     assert m.storage_problem("k" * 75, "v" * 75) is None
     assert m.storage_problem("k" * 76, "v") is not None
+    assert m.storage_problem("k\n", "v") is not None and m.storage_problem("k", "v\n") is not None  # trailing newline
+
+
+def t_undefined_key_expected_unset(m):
+    res, _ = check(m, {"alpha": {"legacy": None}})
+    assert verdicts(res)[("alpha", "legacy")] == "OK" and res["exit"] == 0, res
+
+
+def t_report_counts_only_tagged(m):
+    res, _ = check(m, None, values_pages=[[{"repository_name": "alpha", "properties": []}]])
+    assert res["repos_checked"] == 0 and res["keys_checked"] == 0 and res["repos_visible"] == 3, res
+    assert "listed 0 tags on 0 repositories, of 3" in m.render(res), m.render(res)
 
 
 def t_public_warning(m):
@@ -348,7 +360,7 @@ def t_only_get(m):
 TESTS = [t_verdicts, t_all_ok, t_case_insensitive, t_multiselect_set, t_null_expectation_set, t_value_case_exact,
          t_pagination, t_foreign_next, t_redirect, t_real_http_never_follows, t_403_and_404, t_malformed,
          t_empty_and_bad_input, t_storage_limits, t_public_warning, t_report_mode, t_token_never_in_output,
-         t_missing_token, t_only_get]
+         t_missing_token, t_only_get, t_undefined_key_expected_unset, t_report_counts_only_tagged]
 
 
 # ------------------------------------------------------------------ mutation checks

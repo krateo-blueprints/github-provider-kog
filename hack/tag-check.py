@@ -28,11 +28,12 @@ import urllib.request
 
 DEFAULT_API = "https://api.github.com"
 MAX_PAGES = 1000
-ORG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+ORG_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 NEXT_RE = re.compile(r'<([^>]*)>\s*;\s*rel="next"')
 # GitHub, "Managing custom properties for repositories in your organization".
-KEY_RE = re.compile(r"^[A-Za-z0-9_$#-]{1,75}$")
-VALUE_RE = re.compile(r"^[\x20\x21\x23-\x7e]{1,75}$")  # printable ASCII except the double quote
+# Always used with fullmatch: `$` would also accept a trailing newline.
+KEY_RE = re.compile(r"[A-Za-z0-9_$#-]{1,75}")
+VALUE_RE = re.compile(r"[\x20\x21\x23-\x7e]{1,75}")  # printable ASCII except the double quote
 
 
 class CheckError(Exception):
@@ -130,13 +131,13 @@ def values_equal(expected, actual):
 
 def storage_problem(key, value):
     """Why GitHub cannot store this expected key/value, or None."""
-    if not KEY_RE.match(key):
+    if not KEY_RE.fullmatch(key):
         return "key must be 1-75 characters of a-z A-Z 0-9 _ - $ #"
     vals = [] if value is None else (value if isinstance(value, list) else [value])
     for v in vals:
         if v == "":
             return "empty value (use null to unset)"
-        if not VALUE_RE.match(v):
+        if not VALUE_RE.fullmatch(v):
             return "value must be 1-75 printable ASCII characters, no double quote"
     return None
 
@@ -207,7 +208,7 @@ def run_check(http_get, base, org, expect):
     defs, tags, vis = fetch(http_get, base, org)
     rows, warnings = [], []
     if expect is None:
-        repos = sorted(tags)
+        repos = sorted(r for r in tags if tags[r])
         for r in repos:
             for _, (k, v) in sorted(tags[r].items()):
                 rows.append({"repo": r, "key": k, "verdict": "PRESENT", "actual": v})
@@ -228,6 +229,8 @@ def run_check(http_get, base, org, expect):
                 elif rl not in vis:
                     row.update(verdict="REPO NOT FOUND",
                                detail="no such repository, or the token cannot see it")
+                elif key.lower() not in defs and exp is None:
+                    row.update(verdict="OK", actual=None)  # no definition, so no repository can carry it
                 elif key.lower() not in defs:
                     row.update(verdict="NOT DEFINED", detail="the organization has no definition for this key")
                 else:
@@ -247,10 +250,10 @@ def run_check(http_get, base, org, expect):
         has_tags = bool(tags.get(rl)) or (expect is not None and any(
             v is not None for v in expect.get(r, {}).values()))
         if vis.get(rl) == "public" and has_tags:
-            warnings.append("repository %s is PUBLIC and carries tags: anyone can read them" % r)
+            warnings.append("repository %s is PUBLIC: anyone can read its tags" % r)
     bad = [r for r in rows if r["verdict"] not in ("OK", "PRESENT")]
     return {"org": org, "mode": "report" if expect is None else "expect",
-            "repos_checked": checked_repos, "keys_checked": keys_checked,
+            "repos_checked": checked_repos, "repos_visible": len(vis), "keys_checked": keys_checked, "keys_defined": len(defs),
             "differences": len(bad), "rows": rows, "warnings": warnings,
             "exit": 1 if bad else 0}
 
@@ -272,7 +275,8 @@ def render(res):
     out.append("checked %d repositories, %d keys: %d as expected, %d not" % (
         res["repos_checked"], res["keys_checked"], res["keys_checked"] - res["differences"], res["differences"])
         if res["mode"] == "expect" else
-        "listed %d repositories carrying tags, %d tags" % (res["repos_checked"], res["keys_checked"]))
+        "listed %d tags on %d repositories, of %d the token can see; %d keys defined in the organization" % (
+            res["keys_checked"], res["repos_checked"], res["repos_visible"], res["keys_defined"]))
     return "\n".join(out)
 
 
@@ -297,7 +301,7 @@ def main(argv=None, http_get=None, env_token=None):
     try:
         if bool(a.expect) == bool(a.report):
             raise CheckError("give exactly one of --expect FILE or --report")
-        if not ORG_RE.match(a.org):
+        if not ORG_RE.fullmatch(a.org):
             raise CheckError("--org is not a valid organization name")
         u = urllib.parse.urlsplit(a.api_url)
         if u.scheme != "https" or not u.hostname or u.username or u.query or u.fragment:
