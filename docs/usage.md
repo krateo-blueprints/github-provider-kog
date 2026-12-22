@@ -970,6 +970,75 @@ that the fix takes effect with no chart change.
 Not measured: a property whose `values_editable_by` is `org_actors` written with a repository-only token, and a `required`
 property (which applies to every repository of the organization).
 
+#### Tags: key=value custom properties, and `tag-check`
+
+A tag with a value (`team=core`, `cost-centre=1234`) is a GitHub **custom property**. Only repositories have them: teams,
+webhooks and runner groups have no key=value tags on GitHub. For a label without a value use `RepoTopics` (below).
+
+The mapping:
+
+| tag | kind | how many |
+|---|---|---|
+| the key, with its type and allowed values | `CustomProperty` | one per key and organization |
+| the value of that key on one repository | `RepoCustomPropertyValue` | one per key and repository |
+
+What GitHub stores, from GitHub's page "Managing custom properties for repositories in your organization" (not re-measured
+here): a key uses only `a-z A-Z 0-9 _ - $ #` and has at most 75 characters; a value is printable ASCII except the double quote
+and has at most 75 characters. A tag that does not fit must be refused where you see it, never shortened or changed on the
+way: a changed key or value is a different tag. GitHub compares property names case-insensitively (measured, see above), so
+`Team` and `team` are one key.
+
+Order and tokens:
+
+1. **Definitions before values.** Apply the `CustomProperty` CRs first; a value for a key the organization has not defined is
+   refused with 422 `Unexpected property`.
+2. **Delete values before their definition.** Deleting a definition drops the value on every repository, and a value CR
+   deleted afterwards hangs on the 422 (see the note under `RepoCustomPropertyValue`).
+3. **Who may write values.** A definition has `values_editable_by`. `org_actors` lets only the organization's actors write
+   values; `org_and_repo_actors` also lets repository actors. When the token that writes the values is a repository-level
+   token, set `org_and_repo_actors` (GitHub's documented meaning; this repo has not measured a repository-only token against
+   `org_actors`).
+4. **Two token permissions.** Definitions need the organization permission for custom properties (admin); values need the
+   repository permission for custom properties (write). Fine-grained tokens name them "Custom properties".
+
+> **WARNING: who can read the tags.** On a **public** repository anyone can read its tags. On a private or internal
+> repository, anyone with read access can. Do not put customer names, cost centres or personal data in the tags of a public
+> repository.
+
+**Checking what GitHub really carries.** `hack/tag-check.py` is read-only (GET only, Python 3 standard library). It reads the
+organization's definitions, the values of all repositories and the repository list, and compares them with a file of expected
+tags. It works for any organization and any keys.
+
+```sh
+# expected.json: {"repo-name": {"key": "value" | ["v1", "v2"] | null}}   (null = must be unset)
+cat > expected.json <<'EOF2'
+{"service-a": {"team": "core", "stack": ["go", "helm"], "legacy": null}}
+EOF2
+GH_TOKEN=... python3 -I hack/tag-check.py --org ORG --expect expected.json
+GH_TOKEN=... python3 -I hack/tag-check.py --org ORG --report        # only list the tags, compare nothing
+```
+
+The token is read from `GH_TOKEN` or `GITHUB_TOKEN`, never from an argument, never printed, and sent only to the host of
+`--api-url` (default `https://api.github.com`; for GitHub Enterprise Server give `https://HOST/api/v3`; https only). A redirect
+or a `Link` next page on another host is refused. `--json` prints the result as JSON.
+
+Per repository and key it prints `OK`, `MISSING` (unset), `DIFFERENT` (expected and actual), `NOT DEFINED` (the organization
+has no definition for the key), `REPO NOT FOUND` (the repository does not exist, **or the token cannot see it**) or
+`CANNOT STORE` (the expected key or value does not fit GitHub's limits above). A `multi_select` value compares as a set; key
+and repository names compare case-insensitively, values exactly. It always ends with the number of repositories and keys
+checked, and warns when a repository that carries tags is public.
+
+| exit | meaning |
+|---|---|
+| 0 | every expected tag is there |
+| 1 | at least one difference |
+| 2 | could not check: HTTP error (including 403 and 404 on the values list), bad token, malformed answer or input, empty expectation. Never read as OK or as MISSING |
+
+`hack/tag-check-test.py` tests it with no network (the HTTP function is injected) and runs in CI in the `kinds-selectable`
+job. It covers each verdict, two-page pagination, a foreign-host next link, a redirect, 403, malformed JSON, the token never
+appearing in output, and that only `GET` is used, and it shows by mutation that a broken comparison, pagination or error
+handling makes a test fail. Not measured: a run against the real GitHub API, and GitHub Enterprise Server.
+
 #### `RepoTopics` — the topic set of one repository
 
 A `RepoTopics` CR holds the **complete** topic set of one repository: **one CR per repository** (spec `owner`, `repo`,
