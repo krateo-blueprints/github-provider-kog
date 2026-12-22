@@ -11,6 +11,21 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## Unreleased — `RepoCustomPropertyValue` refuses names and values GitHub cannot store
+
+GitHub's documentation ("Managing custom properties for repositories in your organization") limits a property name to letters,
+digits and `_ - $ #` (no spaces), at most 75 characters, and a value to at most 75 printable ASCII characters other than the
+double quote. GitHub's OpenAPI description declares none of it, so a CR that broke a limit was admitted and then stayed at
+`Ready=False` with a 422. The asset now carries `pattern` and `maxLength` on `property_name`, `value` and each item of
+`values`, as `RepoTopics` does for `names`; `hack/cel-rule-examples.yaml` gains 15 accepted and refused examples (75 and 76
+characters, a space, `acme.io/team`, an accented letter, a double quote, `$` and `#`) that the `--admit` job runs against a
+real API server. An empty `value` stays admitted: nothing settles whether GitHub stores one. Name matching stays
+case-insensitive. **`CustomProperty` is unchanged**: its `property_name` is a path parameter only, and a constraint on a path
+parameter does not reach the CRD (measured on GitRef, oasgen-provider 0.38.0: `spec.ref` is built from the body schema), so
+a limit there would be documentation only; its `allowed_values` and `default_value` carry no documented limit in this
+repository. The pattern and length keywords are not compared by `assert-oas-adherence.py`, so there is no exceptions entry (as
+for `RepoTopics`). Also: a comment in `repository.yaml` named a cluster; it now describes it by shape.
+
 ## 2026-12-21 — Config chart gains `kinds`
 
 `github-provider-kog-config` rendered a hardcoded `RepositoryConfiguration` and `PullRequestConfiguration`, so a platform team

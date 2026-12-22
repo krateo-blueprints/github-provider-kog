@@ -183,3 +183,155 @@ RepoCustomPropertyValue:
         values:
           - a
           - b
+    # Limits from GitHub's documentation (pattern and maxLength in the asset), not CEL rules: the same mechanism applies the CRD
+    # and checks the apiserver's refusal, so a refused example names a substring of the apiserver's text ("should match" for a
+    # pattern, "Too long" for maxLength). An empty value is deliberately not an example: whether GitHub stores one is open.
+    - name: a property name of 75 characters is admitted
+      expect: admitted
+      spec:
+        owner: example-org
+        repo: example-repo
+        configurationRef:
+          name: example
+        property_name: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        value: a
+    - name: a property name of 76 characters is refused
+      expect: refused
+      message: "Too long"
+      spec:
+        owner: example-org
+        repo: example-repo
+        configurationRef:
+          name: example
+        property_name: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        value: a
+    - name: a property name with a space is refused
+      expect: refused
+      message: "should match"
+      spec:
+        owner: example-org
+        repo: example-repo
+        configurationRef:
+          name: example
+        property_name: service tier
+        value: a
+    - name: a property name with a slash and a dot (acme.io/team) is refused
+      expect: refused
+      message: "should match"
+      spec:
+        owner: example-org
+        repo: example-repo
+        configurationRef:
+          name: example
+        property_name: acme.io/team
+        value: a
+    - name: a property name with an accented letter is refused
+      expect: refused
+      message: "should match"
+      spec:
+        owner: example-org
+        repo: example-repo
+        configurationRef:
+          name: example
+        property_name: café
+        value: a
+    - name: a property name with a dollar sign and a hash is admitted
+      expect: admitted
+      spec:
+        owner: example-org
+        repo: example-repo
+        configurationRef:
+          name: example
+        property_name: cost$center#1
+        value: a
+    - name: a property name in upper case, with an underscore and a hyphen, is admitted
+      expect: admitted
+      spec:
+        owner: example-org
+        repo: example-repo
+        configurationRef:
+          name: example
+        property_name: Service_Tier-2
+        value: a
+    - name: a value of 75 characters is admitted
+      expect: admitted
+      spec:
+        owner: example-org
+        repo: example-repo
+        configurationRef:
+          name: example
+        property_name: example-property
+        value: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    - name: a value of 76 characters is refused
+      expect: refused
+      message: "Too long"
+      spec:
+        owner: example-org
+        repo: example-repo
+        configurationRef:
+          name: example
+        property_name: example-property
+        value: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    - name: a value with a double quote is refused
+      expect: refused
+      message: "should match"
+      spec:
+        owner: example-org
+        repo: example-repo
+        configurationRef:
+          name: example
+        property_name: example-property
+        value: 'say "hi"'
+    - name: a value with an accented letter is refused
+      expect: refused
+      message: "should match"
+      spec:
+        owner: example-org
+        repo: example-repo
+        configurationRef:
+          name: example
+        property_name: example-property
+        value: café
+    - name: a value with a dollar sign and a hash is admitted
+      expect: admitted
+      spec:
+        owner: example-org
+        repo: example-repo
+        configurationRef:
+          name: example
+        property_name: example-property
+        value: 'a$b#c'
+    - name: an item of values of 75 characters is admitted
+      expect: admitted
+      spec:
+        owner: example-org
+        repo: example-repo
+        configurationRef:
+          name: example
+        property_name: example-property
+        values:
+          - aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    - name: an item of values of 76 characters is refused
+      expect: refused
+      message: "Too long"
+      spec:
+        owner: example-org
+        repo: example-repo
+        configurationRef:
+          name: example
+        property_name: example-property
+        values:
+          - ok
+          - aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    - name: an item of values with a double quote is refused
+      expect: refused
+      message: "should match"
+      spec:
+        owner: example-org
+        repo: example-repo
+        configurationRef:
+          name: example
+        property_name: example-property
+        values:
+          - ok
+          - 'say "hi"'
