@@ -942,8 +942,19 @@ and on oasgen-provider 1.11.0 (kind, fake GitHub):
 - **Two CRs for the same repository and property are a user error.** Both report `Ready=True` while the value
   flips between them; nothing in the CRs shows the conflict.
 
-GitHub's refusals, quoted from the live probes (all HTTP 422; the controller keeps retrying and the CR is not Ready until the
-spec is fixed):
+**What a refused value looks like.** GitHub answers 422, keeps the old value, and the controller keeps retrying. **Watch
+`Synced`, not only `Ready`:**
+
+| | `Ready` | `Synced` |
+|---|---|---|
+| a new CR whose first value is refused | `False`, reason `Creating` | `False`, reason `ReconcileError`: `create failed: the external system did not commit the create: unexpected status: 422` |
+| a CR that worked before, changed to a refused value | stays **`True`** | `False`, reason `ReconcileError`: `update failed: unexpected status: 422: invalid status code: 422` |
+
+GitHub's own sentence is never on the CR: oasgen-provider keeps vendor text off the resource on purpose and writes it only to the
+controller's log (`Vendor rejected the request`). A composition that contains the CR is `Ready=False` in both cases and names
+the child. Measured 2026-12-22 with chart 0.26.0 on oasgen-provider 1.18.0, against a fake GitHub that answers with the texts below.
+
+GitHub's refusals, quoted from the live probes (all HTTP 422):
 
 | Cause | GitHub's message |
 |---|---|
