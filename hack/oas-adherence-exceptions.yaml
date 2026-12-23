@@ -1440,7 +1440,7 @@ defaults:
   github: false
   reason: 'CONTRADICTS GitHub (false). Load-bearing: a repository created empty has no default branch, so a GitRef
     or RepoContent aimed at it fails until someone pushes by hand. chart/assets/repository.yaml. Frozen (#562).
-    On 057 (2026-11-10) all 15 CRs carry it as a field-manager-owned value, not a materialized default.'
+    On our integration cluster (2026-11-10) all 15 CRs carry it as a field-manager-owned value, not a materialized default.'
 - kind: RunnerGroup
   method: PATCH
   path: /orgs/{org}/actions/runner-groups/{runner_group_id}

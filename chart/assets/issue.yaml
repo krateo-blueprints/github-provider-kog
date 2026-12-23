@@ -157,7 +157,7 @@ paths:
                 # body comes from the create verb alone, `state` and `state_reason` never become
                 # spec fields. They are declared here because they ARE GitHub's PATCH contract,
                 # but no CR can set them, so a Krateo-managed issue cannot be closed from its
-                # spec (measured on 057: a strict apply rejects spec.state as an unknown field).
+                # spec (measured on our integration cluster: a strict apply rejects spec.state as an unknown field).
                 # An update-only spec field needs oasgen-provider#491.
                 state:
                   type: string

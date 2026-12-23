@@ -251,8 +251,8 @@ partially applied — a fresh install, or any cluster with no pre-existing `pull
 against — the new kinds (`gitref`, `repodeployment`) are created **owned** on the first successful apply
 (`meta.helm.sh/release-name = github-provider-kog`, `Ready=True` directly), and there is nothing for
 `TakeOwnership` to adopt because they never existed unowned. Confirmed on the empty cluster: both arrived owned,
-no adoption step. So this whole section applies only when you are recovering 057's exact partial-apply
-state; on a clean cluster it is a no-op you can read past.
+no adoption step. So this whole section applies only when you are recovering the exact partial-apply
+state our integration cluster was in; on a clean cluster it is a no-op you can read past.
 
 Note the scope of `TakeOwnership`: it governs **only** helm's ownership gate. It does **not** relax
 immutable-field refusals — the `cannot patch "github-provider-kog-pullrequest"` error is the apiserver
@@ -369,7 +369,7 @@ is fully `Ready`.
 kubectl get pullrequests.github.krateo.io -A -o yaml > pr-backup.yaml
 
 # Per-CR control: namespace, name, head, base, number.
-# NOTE: status.number is 1 on most CRs (1 on 15 of 17 on 057), so "the numbers all match" is nearly
+# NOTE: status.number is 1 on most CRs (1 on 15 of 17 on our integration cluster), so "the numbers all match" is nearly
 # true by accident. spec.head is unique per CR and is the new identifier — assert on head, with number
 # as a secondary check.
 kubectl get pullrequests.github.krateo.io -A \
@@ -387,7 +387,7 @@ kubectl get pullrequests.github.krateo.io -A -o jsonpath='{range .items[*]}{.met
 **1. Pause two sets of compositions.** Pausing stops `Observe` self-healing so deletions stay deleted.
 You pause **both**:
 
-- the **owning compositions of the CRs** (on 057: the 17 `BuilderPublish`) — so the PR CRs stay deleted
+- the **owning compositions of the CRs** (on our integration cluster: the 17 `BuilderPublish`) — so the PR CRs stay deleted
   and the CRD can reach zero instances;
 - the **github-provider-kog composition itself** (`githubproviderkogs.composition.krateo.io/github-provider-kog`)
   — so it does **not** re-create the `pullrequest` RestDefinition *while* step 3 is tearing it down. This
@@ -402,7 +402,7 @@ silently *not* paused, with no error and no condition:
 ```sh
 NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
-# (a) every BuilderPublish that owns a PR CR (on 057, all of them). Derive names from the cluster and
+# (a) every BuilderPublish that owns a PR CR (on our integration cluster, all of them). Derive names from the cluster and
 # pipe through `while IFS= read -r` — do NOT write `for x in $names`: in zsh (the macOS default) an
 # unquoted parameter expansion is NOT word-split, so the loop silently annotates nothing.
 kubectl -n krateo-system get builderpublishes.composition.krateo.io -o name | while IFS= read -r obj; do
@@ -442,7 +442,7 @@ kubectl -n krateo-system get events \
 composition you paused within the last 2 minutes** (two resync intervals) — an event that recent cannot be
 stale. Corroborate cheaply: `helm history <release> -n krateo-system` shows no new revision, and
 `status.managed` is unchanged (a paused `Observe` cannot self-heal drift). cdc ≥ 2.13.40 emits the event;
-057 runs 2.13.43.
+Our integration cluster runs 2.13.43.
 
 > **core-provider 2.13.44 fixes #258:** a paused composition now reports
 > `Ready=True/ReconcileGracefullyPaused` even when it was `Unavailable` at pause time — the exact case that
@@ -452,10 +452,10 @@ stale. Corroborate cheaply: `helm history <release> -n krateo-system` shows no n
 > condition as corroboration on ≥ 2.13.44, not a replacement.
 
 > **Announce the maintenance window.** Pausing the existing compositions only stops re-rendering of
-> *already-published* artifacts (on 057, all 17 represent completed publishes — `status.number` set, PR
+> *already-published* artifacts (on our integration cluster, all 17 represent completed publishes — `status.number` set, PR
 > exists — so nothing in flight is affected). But while a BuilderPublish is paused, a **new** publish
 > driven through the portal's Autopilot builders will **not render and will not fail loudly — it just
-> sits.** 057 is the cluster the portal demos run against, so announce the window; do not assume nobody
+> sits.** Our integration cluster is the one the portal demos run against, so announce the window; do not assume nobody
 > publishes during it. Record the `builderpublishes` count now (expected 17) to compare against at unpause.
 
 **2. Strip finalizers, then delete each CR.** Stripping first makes the reap synchronous and independent
@@ -535,12 +535,12 @@ From oasgen-provider 0.52.0 the `RestDefinition`'s `Ready` leaves `True` while i
 
 **5. Unpause the owning CR compositions — self-heal re-renders the CRs.** Only after step 4 confirms the
 CRD is served at `[head, base]` (otherwise the re-rendered CRs would hit a missing CRD). This is the 17
-`BuilderPublish` on 057; the github-provider-kog composition was already unpaused in step 4. First
+`BuilderPublish` on our integration cluster; the github-provider-kog composition was already unpaused in step 4. First
 **re-count** them and compare to the number you paused — a new one created during the window must be
 unpaused too, rather than silently left paused:
 
 ```sh
-kubectl -n krateo-system get builderpublishes.composition.krateo.io --no-headers | wc -l   # expect the paused count (17 on 057)
+kubectl -n krateo-system get builderpublishes.composition.krateo.io --no-headers | wc -l   # expect the paused count (17 on our integration cluster)
 ```
 
 Then remove both pause annotations. Each composition's next `Observe` (≤60s) re-renders its PullRequest CR
@@ -576,7 +576,7 @@ diff <(sort pr-baseline.txt) <(sort pr-after.txt)   # expect no differences once
 **Success is your component's health, not the umbrella's.** Assert: the `pullrequest` RestDefinition is
 `Ready/Synced` at `identifiers: [head, base]`, the CRD is served, and all 17 CRs re-adopted (head + number
 match baseline). Do **not** wait for the umbrella to flip `Ready=True` — it may stay `Ready=False` for
-unrelated reasons (on 057, the `krateo-audit-worm` chart defect is a separate unhealthy child). Check the
+unrelated reasons (on our integration cluster, the `krateo-audit-worm` chart defect is a separate unhealthy child). Check the
 `githubproviderkogs/.../github-provider-kog` child specifically, not the umbrella rollup.
 
 Expect a **one-cycle lag** between the component and the umbrella even on a clean run: on the empty cluster the

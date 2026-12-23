@@ -1053,7 +1053,7 @@ against GitHub.
 
 It reaches only these two fields: across the 32 API descriptions, `minimum_coverage` and
 `max_coverage_drop` are the only `number`-typed fields in any request body, and no response
-declares one. 057 had no `RepoRuleset` when this was found. Until #927 is fixed, declare whole
+declares one. Our integration cluster had no `RepoRuleset` when this was found. Until #927 is fixed, declare whole
 percentages.
 
 ## 2026-11-25 — Releases go through release-oci 2.1.0, and a manual run is a rehearsal
@@ -1176,7 +1176,7 @@ the same spec and no bypass field:
 The correction to the 2026-11-03 entry below: empty lists do **not** clear `dismissal_restrictions`.
 They leave the restriction on with nobody allowed; `{}` turns it off. [api](./api.md) has the table.
 
-## 2026-11-22 — oasgen-provider 0.90.0 checked, and live on cluster 057
+## 2026-11-22 — oasgen-provider 0.90.0 checked, and live on our integration cluster
 
 Main at `671b5b1` passes all three layers on 0.90.0. Its CRDs are byte-identical to 0.89.0's,
 all 32 RestDefinitions are admitted, and a token-free install brings all 32 to `Ready` and all
@@ -1189,7 +1189,7 @@ carries `Accept: application/json`, which GitHub accepts. `TeamRepo`'s `get` kee
 `Accept: application/vnd.github.v3.repository+json`, which a verb header still overrides.
 Without it GitHub answers 204 and the permission cannot be read.
 
-The installer rolled 057 from 0.80.0 to 0.90.0 in tag 0.3.700, with nothing else in the roll.
+The installer rolled our integration cluster from 0.80.0 to 0.90.0 in tag 0.3.700, with nothing else in the roll.
 The read-only comparison of the 32 controllers before and after found no failures: every
 controller redeployed on 0.90.0 with `-lease-name` and its own Lease, all 32 RestDefinitions
 stayed `Ready` with unchanged definitions, and the 19 `PullRequest` CRs kept their uid and
@@ -1602,7 +1602,7 @@ The same kind run then upgraded the chart in place to the fix:
 OpenAPI does not declare `uniqueItems` here, so `hack/assert-oas-adherence.py` now detects
 `uniqueItems` differences (`unique-added`, `unique-dropped`), and the four new deviations have
 category-B exceptions. On 0.61.0, the chart's floor, the comparison stays positional. No CR on
-057 used duplicate or unsorted events (0 `RepoWebhook`, 0 `OrgWebhook`).
+our integration cluster used duplicate or unsorted events (0 `RepoWebhook`, 0 `OrgWebhook`).
 
 ## 2026-11-16 — docs: a fourth duplicate-create route is open on every release
 
@@ -1873,7 +1873,7 @@ now it refused new defaults only in request bodies.
 Why it matters: oasgen carries a response-schema `default` into the generated CRD's status. Measured
 with oasgen-render 0.63.1: Label `node_id` rendered as `{"type":"string","default":...}`, with no
 warning. Normally, a null that GitHub returns is written by rest-dynamic-controller and then pruned by
-the apiserver, because oasgen does not carry `nullable`. On 057, open PRs have no `merged_at` key at
+the apiserver, because oasgen does not carry `nullable`. On our integration cluster, open PRs have no `merged_at` key at
 all. But the apiserver does not prune a null on a field that has a default; it stores the default
 instead. So status would show a value GitHub never sent.
 
@@ -1889,7 +1889,7 @@ uninstall a generated CRD whose instances it cannot count when a RestDefinition 
 Below it, narrowing `kinds` or uninstalling the chart can cascade-delete live CRs (measured on
 0.60.0; see the 2026-11-12 docs entries below). 0.52.0's `spec.serverURL` is still why
 `githubBaseUrl` needs that version, and the earlier floors are now subsumed. The maintainer chose to raise it
-in the release after 0.10.0, tagged once demo runs oasgen ≥ 0.61.0. 057 runs 0.61.0 since installer
+in the release after 0.10.0, tagged once demo runs oasgen ≥ 0.61.0. Our integration cluster runs 0.61.0 since installer
 0.3.603.
 
 ## 2026-11-12 — docs: recovering from a Repository CRD stuck Terminating
@@ -1903,7 +1903,7 @@ received 0. The remedy is to annotate before restoring. The maintainer asked for
 ## 2026-11-12 — docs: the orphan annotation's one override, and the RestDefinition-delete hole before oasgen 0.61.0
 
 - `krateo.io/management-policy: observe-delete` overrides `deletion-policy: orphan`
-  (unstructured-runtime `ShouldDelete`). Pointed out by oasgen-provider; on 057 no github kind sets
+  (unstructured-runtime `ShouldDelete`). Pointed out by oasgen-provider; on our integration cluster no github kind sets
   a management policy.
 - usage.md said removing the `Repository` RestDefinition never cascades to the CRs. On kind with
   oasgen 0.60.0, deleting a RestDefinition while its kind could not be listed (CRD `served: false`)
@@ -1919,8 +1919,8 @@ GitHub's `POST /user/repos` declares no `visibility`. The field is kept so it ca
 (oas-adherence-exceptions row 38b), and it was a free string. The maintainer chose to enumerate the two values
 a personal repository can have, `public` and `private`. `internal` exists only in organizations, so,
 unlike `Repository`, UserRepository does not accept it. A typo is now rejected at apply instead of
-reaching GitHub. No UserRepository CRs exist on 057 or demo. Found during the 0.10.0 post-roll check
-on 057, which also corrected docs/api.md: it still said Repository `visibility` had no enum.
+reaching GitHub. No UserRepository CRs exist on our integration cluster or demo. Found during the 0.10.0 post-roll check
+on our integration cluster, which also corrected docs/api.md: it still said Repository `visibility` had no enum.
 
 ## 2026-11-11 — fix: ruleset rule types as GitHub accepts them; the adherence check sees inside unions
 
@@ -1930,7 +1930,7 @@ members, so the ruleset `rules[]` model is checked rather than skipped. What it 
   schema lacks. The maintainer asked for a live test first. A disabled org ruleset matching no repository
   (deleted afterwards, 0 left) was refused for both with "Invalid property /rules/0: data matches no
   possible input", while a `deletion` control was accepted. Both types, and merge_queue's 7
-  parameters, are removed from OrgRuleset. No OrgRuleset CRs existed on 057.
+  parameters, are removed from OrgRuleset. No OrgRuleset CRs existed on our integration cluster.
 - **RepoRuleset lacked `code_coverage`** (`minimum_coverage`, `max_coverage_drop`) **and
   `code_quality`** (`severity`). Both are added. oasgen turns `number` into `integer`, so coverage is
   in whole percentages for now.
@@ -1948,7 +1948,7 @@ The three category-D enum differences found by the type/enum check (#69):
 - **PullRequest PATCH `state`** gets GitHub's `open|closed`. It is update-only, so it is not yet
   settable from a CR.
 - **OrgRuleset `target`** gains `repository` (POST and PUT), as GitHub allows.
-None of the 15 Repository CRs on 057 sets `visibility`, and adding an enum value cannot invalidate a
+None of the 15 Repository CRs on our integration cluster sets `visibility`, and adding an enum value cannot invalidate a
 ruleset.
 
 ## 2026-11-11 — ci: the adherence check compares types and enums too
@@ -2002,7 +2002,7 @@ Deviation review row 25 and the two nested entries `assert-oas-adherence` found:
 - the DELETE body gains `author`/`committer` (GitHub requires nothing inside them there). They are
   the CR's own spec fields, so the deleting commit carries the same identity as the writes.
 RepoContent no longer has any entry in `hack/oas-adherence-exceptions.yaml`. There were 0
-RepoContent CRs on 057 when the `required` tightening was made, so no existing CR can be
+RepoContent CRs on our integration cluster when the `required` tightening was made, so no existing CR can be
 invalidated there.
 
 ## 2026-11-10 — feat: PullRequest carries GitHub's head_repo and issue; maintainer_can_modify measured
@@ -2036,7 +2036,7 @@ with every `default` stripped (frozen-defaults rule, oasgen-provider#562).
   `has_pull_requests`, `pull_request_creation_policy`, `security_and_analysis`,
   `web_commit_signoff_required`. oasgen builds the spec from the create body (oasgen-provider#491).
 - Existing CRs are unaffected: a field a CR does not set is not compared, and the outgoing PATCH is
-  filtered to declared fields. All 15 Repository CRs on 057 set none of them.
+  filtered to declared fields. All 15 Repository CRs on our integration cluster set none of them.
 - `hack/oas-adherence-exceptions.yaml` loses the four entries (61 fields): 143 differences remain.
 
 ## 2026-11-10 — ci: every deviation from GitHub's OpenAPI is listed and checked
@@ -2073,7 +2073,7 @@ defines on the paths it uses. `Repository` and `UserRepository` were the two exc
   a CRD that still has instances, so the verb is safe to have.
 - **The portal's builder-publish chart** annotates the `Repository` it renders with
   `deletion-policy: orphan`, so uninstalling a publish keeps the published repository. This release
-  reaches 057 only after that portal change has rolled.
+  reaches our integration cluster only after that portal change has rolled.
 - **New CI check, `oas-operations`:** fails if a kind leaves out an operation GitHub defines on one of
   its paths. It reads GitHub's description at a pinned commit, verified by SHA-256. A list GET on a
   POST collection is allowed, and so is one documented exception (Collaborator's check-collaborator).
@@ -2727,7 +2727,7 @@ destructive act** (not from a prior reconcile) and returns `ErrLiveInstances` if
 LIST also refuses** ("'I could not count' must never read as 'there were none'"). So removing the old RD
 on a populated cluster **blocks** — the RD sits in `Deleting`, and the CRD, its CRs and their external
 resources all survive. There is no cascade to race and no timing window. Our integration cluster has **0** instances
-(checked, clean); a mistaken roll to the demo cluster's `tenant-acme`/`globex` children would **stall, not
+(checked, clean); a mistaken roll to the demo cluster's two tenant children would **stall, not
 destroy**.
 
 **Annotation (`krateo.io/deletion-policy=orphan`), after four code-backed passes — don't rely on it.**
@@ -2744,13 +2744,13 @@ missing-early-return bug is tracked as **oasgen-provider#276** (fix belongs in u
 the annotation is NOT a dependable lever; the deterministic route below is.
 
 Whether orphan governs a given CR at all comes down to **which finalizer that CR carries** — the worker
-removes exactly `composition.krateo.io/finalizer` and nothing else. Measured on 057: **every
+removes exactly `composition.krateo.io/finalizer` and nothing else. Measured on our integration cluster: **every
 github.krateo.io CR carries exactly that finalizer** (confirmed on the 15 `Repository` and 17
 `PullRequest` CRs; it is the only finalizer value present across the group). So for github-provider-kog
 the annotation does govern our CRs (it is *not* inert — that was true of provider-runtime kinds like
 `git.krateo.io/LocalResource`, which carry `finalizer.managedresource.krateo.io`, a different runtime's
 finalizer the block can't touch), and the strip command below targets the correct name. `Deployment`
-(now `RepoDeployment`) had 0 instances on 057, so a migration runbook must **check the finalizer on the
+(now `RepoDeployment`) had 0 instances on our integration cluster, so a migration runbook must **check the finalizer on the
 actual cluster being migrated** rather than assume — `kubectl get <kind>.github.krateo.io -A -o
 jsonpath='{.items[*].metadata.finalizers}'`. (Meta-lesson from four wrong answers in one afternoon: each
 came from pinning two of three axes and assuming the third — *which repo* the annotation lives in
