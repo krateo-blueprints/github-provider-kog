@@ -11,6 +11,15 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-24 — docs: no lookup planned for a lost status write
+
+`Autolink`, `RepoRuleset`, `Milestone` and `CodeSecurityConfig` keep their behaviour after a create
+whose status write was lost: GitHub refuses the repeated create, so the CR loops and no duplicate
+appears. The lookups planned on 2026-12-07 are dropped (drafts #195 to #197 closed, #194 closed).
+They need match keys separate from `identifiers` (oasgen-provider#1201) or a cursor read from the
+`Link` header (oasgen-provider#1200). Neither is in any release up to 1.21.0, and neither is
+scheduled. The usage guide says so, and no longer names 1.12.0.
+
 ## 2026-12-22 — Docs: what a refused custom property value looks like
 
 `docs/usage.md` said a `RepoCustomPropertyValue` that GitHub refuses is not Ready until its spec is fixed. That holds only for a
