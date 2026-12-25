@@ -24,7 +24,8 @@ Two faults found by the same tests, both in oasgen-provider and both documented 
 - a `RepoContent` can't be deleted on GitHub, because no release up to 1.22.0 sends the body a DELETE declares
   (oasgen-provider#1377). `docs/design-repocontent.md` claimed the opposite and is corrected.
 - deleting the package while a GitHub resource still exists leaves that resource undeletable until its OpenAPI ConfigMap is
-  given back (oasgen-provider#1378). The README of 0.27.1 said to create the composition again. That is not dependable: the
+  given back (oasgen-provider#1378). It starts 5 minutes after the deletion, when core-provider stops waiting for the resource
+  and uninstalls the rest. The README of 0.27.1 said to create the composition again. That is not dependable: the
   controller takes the first RestDefinition of its kind by name, so it works only when the new random suffix sorts before
   the old one. From 0.27.2 the README gives the commands for the ConfigMap.
 

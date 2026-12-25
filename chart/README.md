@@ -79,10 +79,15 @@ Remove in the reverse order, and wait for each step to finish:
 
 ### If a resource is stuck in deletion
 
-This happens when the composition of github-provider-kog was deleted while a GitHub resource still existed
-([issue 1378](https://github.com/krateo-platformops/oasgen-provider/issues/1378)). The resource then says
-`configmaps "github-provider-kog-abc123-repository" not found`. The controller needs that ConfigMap to delete the object on
-GitHub. Give it back under exactly that name. The part before the kind is the release name, here
+This happens when the composition of github-provider-kog was deleted while a GitHub resource still existed. Krateo then waits
+5 minutes for the resource.
+
+- **Within the 5 minutes:** delete the resource. Everything then finishes by itself.
+- **After that,** Krateo has removed the rest of the package, and the resource says
+  `configmaps "github-provider-kog-abc123-repository" not found`
+  ([issue 1378](https://github.com/krateo-platformops/oasgen-provider/issues/1378)). Continue as follows.
+
+The controller needs that ConfigMap to delete the object on GitHub. Give it back under exactly that name. The part before the kind is the release name, here
 `github-provider-kog-abc123`; use your version and your kind:
 
 ```console
