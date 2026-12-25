@@ -70,12 +70,18 @@ Remove in the reverse order, and wait for each step to finish:
 
 1. Your own GitHub resources. **Deleting a `Repository` deletes the repository on GitHub.** To keep it, first annotate the
    resource with `krateo.io/deletion-policy: orphan`.
+   A `RepoContent` (a file) can't be deleted on GitHub by oasgen-provider up to and including 1.22.0
+   ([issue 1377](https://github.com/krateo-platformops/oasgen-provider/issues/1377)): it stays in deletion. Annotate it with
+   `krateo.io/deletion-policy: orphan` and delete it; then remove the file on GitHub yourself, or with its repository.
 2. The composition of github-provider-kog-config.
 3. The composition of github-provider-kog.
 4. Both `CompositionDefinition`s.
 
-While a resource of a kind still exists, its definition and controller stay, so that nothing is lost on GitHub.
-Delete the resource, and the removal continues.
+**If you deleted the composition of github-provider-kog while a GitHub resource still existed:** the removal waits, and the
+resource can't be deleted any more either (`failed to download file: getting configmap ... not found`). Create the
+composition again with the same values. Everything then finishes by itself after a few minutes. Don't remove finalizers by
+hand: the object on GitHub would stay without anyone managing it
+([issue 1378](https://github.com/krateo-platformops/oasgen-provider/issues/1378)).
 
 ### What stays
 
@@ -90,6 +96,14 @@ No program, no access right and no GitHub resource definition stays. These objec
 oasgen-provider creates the first two and doesn't remove them
 ([issue 1375](https://github.com/krateo-platformops/oasgen-provider/issues/1375)). If you install the package again, they are
 used again. Your token Secret stays too, because you created it.
+
+To remove them as well, once no other package uses the group `github.krateo.io`. This also deletes every configuration
+object you still have in it:
+
+```console
+kubectl get crd -o name | grep 'configurations.github.krateo.io' | xargs kubectl delete
+kubectl delete mutatingadmissionpolicybinding,mutatingadmissionpolicy krateo-oas-version-github-krateo-io
+```
 
 ## More
 

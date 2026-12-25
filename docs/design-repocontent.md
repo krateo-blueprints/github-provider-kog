@@ -47,8 +47,12 @@ blueprint-authoring chain `Repository → GitRef → RepoContent (per file) → 
 default `fullSpec` (`chart/templates/rd-repocontent.yaml:11-16`).
 
 The delete verb is the useful control: it was **always native**, and GitHub's delete body
-*requires* `sha` (`chart/assets/repocontent.yaml:128-130`). Delete has worked all along. That
-alone proves the mechanism section 3.4 depends on.
+*requires* `sha` (`chart/assets/repocontent.yaml:128-130`).
+
+> **Correction, 2026-12-25.** This document said that delete has worked all along and proves the mechanism section 3.4
+> depends on. That was never measured, and it is wrong: no oasgen-provider release up to 1.22.0 puts a declared body on a
+> DELETE ([oasgen-provider#1377](https://github.com/krateo-platformops/oasgen-provider/issues/1377)). Measured on 1.21.0 with a
+> stand-in GitHub: the request arrives with 0 bytes. The create and update bodies are not affected.
 
 ---
 
@@ -324,8 +328,7 @@ identifiers nor `additionalStatusFields`).
   body set: `if callInfo.ReqParams.Body.Contains(field) { if mapBody[field] == nil { mapBody[field] = value } }`
   (`builder/builder.go:458-464`). Spec wins by nil-guard; with `spec.sha` unset, `status.sha`
   lands in the body.
-- The **delete verb already proves it in production**: delete never went through the plugin
-  and GitHub requires `sha` in its body (`chart/assets/repocontent.yaml:128-130`).
+- The delete verb was cited here as proof. It is not: see the correction of 2026-12-25 above.
 
 **So the steady-state update needs nothing.** Observe's GET returns root `sha`,
 `populateStatusFields` writes `status.sha` (`restResources.go:351`), and `UpdateStatus`
@@ -482,7 +485,7 @@ the plugin's RepoContent surface survives as a genuine gap:
 | `flattenContent` on the PUT | **replaced** — `responseTransform` on create + update (3.3) |
 | `normalizeContent` | **replaced** — `responseTransform` on get (3.2), plus a ≥ 1 MB guard the plugin lacks |
 | `branch` → `?ref` forwarding | **replaced** — `fieldMapping.inQuery` + `excludedSpecFields` (3.1) |
-| 422-then-retry (`currentFileSha`) | **not expressible** (#120) — and **not needed**: `status.sha` auto-populates the update body, proven by the always-native delete verb |
+| 422-then-retry (`currentFileSha`) | **not expressible** (#120) — and **not needed**: `status.sha` auto-populates the update body |
 
 **The one caveat, and its price.** Losing the retry costs a *bounded* recovery on one narrow
 race — a create issued against a file that exists out of band. Worst case ~5 failed PUTs over
