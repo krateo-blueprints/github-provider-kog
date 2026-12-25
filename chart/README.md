@@ -77,11 +77,29 @@ Remove in the reverse order, and wait for each step to finish:
 3. The composition of github-provider-kog.
 4. Both `CompositionDefinition`s.
 
-**If you deleted the composition of github-provider-kog while a GitHub resource still existed:** the removal waits, and the
-resource can't be deleted any more either (`failed to download file: getting configmap ... not found`). Create the
-composition again with the same values. Everything then finishes by itself after a few minutes. Don't remove finalizers by
-hand: the object on GitHub would stay without anyone managing it
-([issue 1378](https://github.com/krateo-platformops/oasgen-provider/issues/1378)).
+### If a resource is stuck in deletion
+
+This happens when the composition of github-provider-kog was deleted while a GitHub resource still existed
+([issue 1378](https://github.com/krateo-platformops/oasgen-provider/issues/1378)). The resource then says
+`configmaps "github-provider-kog-abc123-repository" not found`. The controller needs that ConfigMap to delete the object on
+GitHub. Give it back under exactly that name. The part before the kind is the release name, here
+`github-provider-kog-abc123`; use your version and your kind:
+
+```console
+helm template github-provider-kog-abc123 oci://ghcr.io/krateo-blueprints/charts/github-provider-kog --version <version> \
+  -n krateo-system --set 'kinds={Repository}' -s templates/configmap-repository.yaml | kubectl apply -f -
+```
+
+The controller also needs the configuration the resource refers to (`<Kind>Configuration`) and the Secret with the token. If you
+have removed them already, its message names them first, one after the other: create them again as well. After some minutes
+the resource is gone, and the removal finishes by itself. Then delete what you gave back:
+
+```console
+kubectl delete configmap -n krateo-system github-provider-kog-abc123-repository
+```
+
+Creating the composition again is not a dependable way out. Don't remove finalizers by hand: the object on GitHub would
+stay without anyone managing it.
 
 ### What stays
 
