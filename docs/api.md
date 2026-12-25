@@ -32,9 +32,9 @@ spec:
 ```
 
 From `chart/Chart.yaml`, core-provider derives the generated composition API: **Kind**
-from `name` (dashes dropped, CamelCased → `KrateoGithubProviderKog`) and **apiVersion**
+from `name` (dashes dropped, CamelCased → `GithubProviderKog`) and **apiVersion**
 from `version` (`X.Y.Z` → `composition.krateo.io/vX-Y-Z`). The composition's `spec` is
-typed by `values.schema.json`, whose only knob is the scalar `resourceGroup`
+typed by `values.schema.json`: `kinds`, `githubBaseUrl` and `resourceGroup`
 ([configuration](./configuration.md)).
 
 ## The generated `github.krateo.io` kinds
