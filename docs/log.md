@@ -11,6 +11,21 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-25 — both packages carry a README
+
+`chart/README.md` and `config-chart/README.md` are new, so each published package says what it does, what must exist first,
+how to install and remove both packages through Krateo, and what stays afterwards. The list of what stays was measured: whole
+cluster before and after, all 34 kinds, core-provider 2.13.193, oasgen-provider 1.21.0. The `<Kind>Configuration`
+definitions and the version-label rule stay (oasgen-provider#1375). `docs/api.md` now names the composition kind the
+cluster serves, `GithubProviderKog`, and all three values. No change to what the charts render.
+
+Two faults found by the same tests, both in oasgen-provider and both documented here until they are fixed:
+
+- a `RepoContent` can't be deleted on GitHub, because no release up to 1.22.0 sends the body a DELETE declares
+  (oasgen-provider#1377). `docs/design-repocontent.md` claimed the opposite and is corrected.
+- deleting the package while a GitHub resource still exists leaves that resource undeletable until the package is installed
+  again (oasgen-provider#1378).
+
 ## 2026-12-24 — docs: no lookup planned for a lost status write
 
 `Autolink`, `RepoRuleset`, `Milestone` and `CodeSecurityConfig` keep their behaviour after a create

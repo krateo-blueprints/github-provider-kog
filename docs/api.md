@@ -32,9 +32,9 @@ spec:
 ```
 
 From `chart/Chart.yaml`, core-provider derives the generated composition API: **Kind**
-from `name` (dashes dropped, CamelCased → `KrateoGithubProviderKog`) and **apiVersion**
+from `name` (dashes dropped, CamelCased → `GithubProviderKog`) and **apiVersion**
 from `version` (`X.Y.Z` → `composition.krateo.io/vX-Y-Z`). The composition's `spec` is
-typed by `values.schema.json`, whose only knob is the scalar `resourceGroup`
+typed by `values.schema.json`: `kinds`, `githubBaseUrl` and `resourceGroup`
 ([configuration](./configuration.md)).
 
 ## The generated `github.krateo.io` kinds
@@ -128,7 +128,7 @@ authoring one are written out in full below the tables.
 | `PullRequest` | create `POST /repos/{owner}/{repo}/pulls`; get/update `GET`/`PATCH .../pulls/{pull_number}`; findby on head/base `GET /repos/{owner}/{repo}/pulls` (`state=open`, `identifiersMatchPolicy: AND`; optional spec fields `sort` (`created`, `updated`, `popularity`, `long-running`) and `direction` (`asc`, `desc`) are sent on this list request through an explicit `requestFieldMapping` (which keeps them working on oasgen-provider 1.9.0, where same-named auto-fill stops), only reorder it, and have no default; They take effect only while the pull request is being found (on create or adopt). Changing them on an existing PullRequest has no effect. From oasgen-provider 1.8.1 it is reported as Ready=False with reason SpecChangeOutsideCompareScope, and reverting the change clears it.) — **no delete verb**; create, get, update and findby all carry the same `responseTransform` | `head`, `base` | `updatable` | `number`, `html_url`, `state`, `merged`, `merged_at`, `merge_commit_sha` |
 | `Release` | create `POST /repos/{owner}/{repo}/releases`; get/update/delete `GET`/`PATCH`/`DELETE .../releases/{release_id}` | `id` | `updatable` | `node_id`, `html_url`, `upload_url`, `created_at` |
 | `RepoDeployment` | create `POST /repos/{owner}/{repo}/deployments`; get/delete `GET`/`DELETE .../deployments/{deployment_id}` — **no update verb** | `id` | `identifiersAndStatus` | `node_id`, `sha`, `url`, `statuses_url`, `original_environment`, `created_at` |
-| `RepoContent` | create/update `PUT /repos/{owner}/{repo}/contents/{path}`; get `GET` same path (`?ref` ← `spec.branch`); delete `DELETE` same path | `path` | default `fullSpec` | `sha`, `html_url` |
+| `RepoContent` | create/update `PUT /repos/{owner}/{repo}/contents/{path}`; get `GET` same path (`?ref` ← `spec.branch`); delete `DELETE` same path, **not working up to oasgen-provider 1.22.0**: the request goes out without the `sha`, `message` and `branch` GitHub requires, and the CR stays in deletion ([oasgen-provider#1377](https://github.com/krateo-platformops/oasgen-provider/issues/1377)). Annotate the CR `krateo.io/deletion-policy: orphan` before you delete it; the file then stays on GitHub | `path` | default `fullSpec` | `sha`, `html_url` |
 
 **Governance** — org-level policy.
 

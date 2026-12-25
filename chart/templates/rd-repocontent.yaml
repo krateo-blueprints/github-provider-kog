@@ -65,8 +65,7 @@ spec:
               sha:      (.content.sha      // .sha),
               html_url: (.content.html_url // .html_url)
             }
-      # UPDATE: the same PUT. It keeps its sha (status.sha reaches the body with no mapping, proven
-      # in production by the always-native delete verb, whose body GitHub requires to carry sha).
+      # UPDATE: the same PUT. It keeps its sha (status.sha reaches the body with no mapping).
       - action: update
         method: PUT
         path: /repos/{owner}/{repo}/contents/{path}
@@ -109,6 +108,8 @@ spec:
       # DELETE: native, as it always was. GitHub's delete body REQUIRES sha; status.sha auto-
       # sources it (the body property `sha` is in the operation's request-body schema, and
       # processFields writes any status field whose name is in that set when spec has not set it).
+      # NOT WORKING up to oasgen-provider 1.22.0: no body is sent on a DELETE (oasgen-provider#1377). Do not map the fields
+      # by hand here; the fix belongs in oasgen-provider.
       #
       # NOTE for maintainers: deleting the CR deletes the FILE on the branch, as GitHub's API defines
       # (every kind exposes every operation GitHub defines on its paths; Repository too). To keep the
