@@ -30,3 +30,11 @@ kinds: []
 # documents' servers[0] with it, so api.github.com stops being reachable at all and a misconfigured
 # install fails closed. See docs/configuration.md.
 githubBaseUrl: ""
+
+# One installation per kind and cluster. When true (the default), rendering fails if another live installation of this chart already
+# owns one of the enabled kinds: the owner is read from the CustomResourceDefinition of the kind (annotation
+# krateo.io/owned-by-restdefinition), and a copy whose RestDefinitions have gone does not count. The check reads CustomResourceDefinitions
+# and, only if one names another owner, lists RestDefinitions across the cluster. Set false for an account without that right, on install
+# AND on every upgrade; oasgen-provider then still refuses a second owner of a kind itself, but the refused copy stays behind. Two
+# installations with no kind in common are allowed. `helm template` sees no cluster and checks nothing. See docs/usage.md.
+checkExistingInstallation: true

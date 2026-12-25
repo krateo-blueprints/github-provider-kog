@@ -61,8 +61,22 @@ spec:
 | `kinds` | empty = all 34 | which kinds to add; each one runs one controller pod |
 | `githubBaseUrl` | empty = github.com | API address of a GitHub Enterprise instance |
 | `resourceGroup` | `github.krateo.io` | API group of the kinds |
+| `checkExistingInstallation` | `true` | refuse to install a kind that another installation already owns; `false` only for an account that may not read CRDs and RestDefinitions |
 
 It's ready when every `RestDefinition` is: `kubectl get restdefinitions -n krateo-system`.
+
+### One installation per cluster
+
+Install this package **once per kind and cluster**. A second copy that asks for a kind another live installation already owns is
+refused when it is rendered, with the sentence *"github-provider-kog is already installed in this cluster for one or more of these
+kinds"*, and nothing of it is created. Use the existing installation and delete the new composition, or give the new one other
+`kinds`. Before this check, a refused second copy stayed behind and deleting it damaged the first one.
+
+Whoever installs needs to read CustomResourceDefinitions and RestDefinitions across the cluster (Krateo works this out by itself). An
+account that may not: set `checkExistingInstallation: false`, on install and on every upgrade.
+
+**If you already have a refused second copy of 0.27.2 or older, don't just delete it.** That damages the first copy. Follow
+[these steps](https://github.com/krateo-blueprints/github-provider-kog/blob/main/docs/usage.md#removing-an-existing-refused-second-copy).
 
 ## Remove
 

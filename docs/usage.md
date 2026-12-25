@@ -50,6 +50,77 @@ For local development against a kind cluster only:
 $ helm upgrade --install github-provider-kog ./chart --namespace krateo-system
 ```
 
+### One installation per kind and cluster
+
+From the release after 0.27.2 the chart refuses to render when another live installation in the cluster already owns one of the
+kinds it is asked to install. Nothing of the second copy is created. The reason is that a CustomResourceDefinition has one owner:
+oasgen-provider refuses a second RestDefinition for the same kind, but the refused RestDefinitions stay behind, and the controller
+of a kind takes the first RestDefinition of that kind by namespace and name
+([oasgen-provider#1380](https://github.com/krateo-platformops/oasgen-provider/issues/1380)). Measured with 0.27.2 (oasgen-provider
+1.21.0, core-provider 2.13.193, through Krateo): deleting a second, refused copy damaged the first.
+
+What the refusal says is fixed text, with no names in it: *github-provider-kog is already installed in this cluster for one or more
+of these kinds. One installation per kind and cluster: use the existing one and delete this one, or choose other `kinds`.* The
+owner of a kind is written by oasgen-provider in the annotation `krateo.io/owned-by-restdefinition` of the kind's
+CustomResourceDefinition, as `<namespace>/<release>-<kind>`; your platform team reads it there.
+
+| Situation | Result |
+|---|---|
+| first installation, repeated render, upgrade, narrowing or widening `kinds`, install again after a complete removal | allowed: the owner is this release |
+| another installation of one of the kinds you ask for | **refused** |
+| another installation with no kind in common (for example one with `kinds: [Issue]` beside one with `kinds: [Repository]`) | allowed: the conflict is per kind. Not measured yet. |
+| another `resourceGroup` | allowed: a different CRD |
+| the owner of a kind no longer exists (its RestDefinition is gone) | allowed |
+| `helm template` | not checked: it sees no cluster |
+
+The check reads the CustomResourceDefinition of each kind you ask for and, only if one names another owner, lists the
+RestDefinitions of the whole cluster. Whoever installs needs `get` on CustomResourceDefinitions and `list` on RestDefinitions across the
+cluster. Under Krateo this needs nothing from you: chart-inspector renders the chart with read access to every resource and derives the
+rights of the composition controller from what the render read. The same lookups were measured with
+azuredevops-provider-kog 0.34.0 (no "forbidden" in the logs); here they are measured in the upgrade test of this release. With a plain
+`helm install` or `helm upgrade` by an account that may not read them, Helm stops the render with the API's "forbidden" (Helm
+returns the error of a `lookup`, it does not read it as empty; helm `pkg/engine/lookup_func.go`). Set `checkExistingInstallation: false`
+then, **on install and on every upgrade**; oasgen-provider still refuses a second owner of a kind, but the refused copy stays
+behind, which is what the check prevents. A release upgraded with `--reuse-values` has no such value and keeps the check.
+
+The config chart `github-provider-kog-config` has no such check and needs none: a second copy in another namespace only creates
+`<Kind>Configuration` objects there, and the kinds' CRDs are the same ones.
+
+### Removing an existing refused second copy
+
+This is for a second copy of 0.27.2 or older that oasgen-provider refused. Deleting it alone damages the first copy: its
+RestDefinitions stay in deletion ([oasgen-provider#1383](https://github.com/krateo-platformops/oasgen-provider/issues/1383)), and
+the controllers of the first copy may follow them
+([oasgen-provider#1380](https://github.com/krateo-platformops/oasgen-provider/issues/1380)). The resources of the first copy are then
+no longer maintained and can't be deleted. Remove it like this. `SECOND` is the namespace of the **refused** copy.
+
+1. Delete its composition of github-provider-kog-config, then its composition of github-provider-kog. Don't wait for the second.
+2. List its RestDefinitions, and for each one the owner of its kind:
+
+   ```sh
+   SECOND=<namespace of the refused copy>
+   kubectl get restdefinitions.ogen.krateo.io -n "$SECOND"
+   kubectl get crd -o custom-columns='CRD:.metadata.name,OWNER:.metadata.annotations.krateo\.io/owned-by-restdefinition' \
+     | grep -E '^CRD|github.krateo.io'
+   ```
+
+3. Only for a RestDefinition that is **not** named in the `OWNER` column, release it:
+
+   ```sh
+   kubectl patch restdefinitions.ogen.krateo.io <name> -n "$SECOND" --type=merge -p '{"metadata":{"finalizers":[]}}'
+   ```
+
+   Never do this to a RestDefinition that is named there: it belongs to the working copy, and its finalizer protects your resources.
+
+The same steps repair a first copy that is already damaged. Measured with chart 0.27.2 and oasgen-provider 1.21.0: released right after
+the deletion, the first copy was never disturbed; released 8 minutes later, its resources were Ready again after 2 minutes.
+
+Until you do this, a refused copy with the same values does no harm. If the two copies have **different values**, for example another
+`githubBaseUrl`, don't leave it in place.
+
+Updating the first installation to the release with the check works while that stuck copy is there: the first installation is the
+owner of the CRDs, so the check lets it pass.
+
 ## Provision the token and the Configuration CRs
 
 Each RestDefinition's OpenAPI declares a bearer `securityScheme`, so oasgen-provider

@@ -11,6 +11,17 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-25 — one installation per kind and cluster (not released)
+
+The main chart refuses to render when another live installation already owns one of the kinds it is asked to install, so a second
+copy creates nothing. Found by installing a second copy of 0.27.2 through Krateo: oasgen-provider refuses it kind by kind, the
+refused RestDefinitions stay, and deleting them damages the first copy (oasgen-provider#1380, the controller takes the first
+RestDefinition of its kind by namespace and name). New value `checkExistingInstallation` (default `true`), new template
+`chart/templates/once.yaml`, a table of the 34 CRD plurals in `_helpers.tpl` (two irregular: `actionsvariablerepoes`, `teamrepoes`),
+`hack/assert-one-copy.py` and a lint job. Taken from azuredevops-provider-kog 0.34.x, with these differences: the table is built from
+the CRDs of a real cluster and checked in CI against oasgen-render; the refusal sentence names this chart; the config chart needs no check.
+The usage guide says how to remove an existing refused second copy, measured before and after the damage.
+
 ## 2026-12-25 — both packages carry a README
 
 `chart/README.md` and `config-chart/README.md` are new, so each published package says what it does, what must exist first,

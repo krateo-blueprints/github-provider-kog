@@ -25,3 +25,82 @@ fails closed instead of sending the Enterprise token to the public API.
 serverURL: {{ . | quote }}
 {{- end }}
 {{- end }}
+
+{{/*
+The plural of each kind's CRD, as oasgen-provider names it (strings.ToLower(flect.Pluralize(Kind)) in plumbing's crdgen). A TABLE, not a
+rule: two of them surprise (actionsvariablerepoes, teamrepoes) and two stay as they are (repotopics, automatedsecurityfixes). Read from
+the 34 CRDs of a cluster on oasgen-provider 1.21.0. hack/assert-one-copy.py checks that it lists exactly the kinds of the rd-*
+templates and, in CI, that it equals the plurals oasgen-render generates. A new kind needs a line here.
+*/}}
+{{- define "github-provider-kog.plurals" -}}
+ActionsVariableOrg: actionsvariableorgs
+ActionsVariableRepo: actionsvariablerepoes
+Autolink: autolinks
+AutomatedSecurityFixes: automatedsecurityfixes
+BranchProtection: branchprotections
+CodeSecurityConfig: codesecurityconfigs
+Collaborator: collaborators
+CustomProperty: customproperties
+DeployKey: deploykeys
+DeploymentBranchPolicy: deploymentbranchpolicies
+Environment: environments
+EnvironmentVariable: environmentvariables
+GitRef: gitrefs
+Issue: issues
+Label: labels
+Milestone: milestones
+OrgMembership: orgmemberships
+OrgRuleset: orgrulesets
+OrgWebhook: orgwebhooks
+PullRequest: pullrequests
+Release: releases
+RepoContent: repocontents
+RepoCustomPropertyValue: repocustompropertyvalues
+RepoDeployment: repodeployments
+RepoRuleset: reporulesets
+RepoTopics: repotopics
+RepoWebhook: repowebhooks
+Repository: repositories
+RunnerGroup: runnergroups
+Team: teams
+TeamMembership: teammemberships
+TeamRepo: teamrepoes
+UserRepository: userrepositories
+Workflow: workflows
+{{- end -}}
+
+{{/*
+github-provider-kog.foreignOwners: the owners, other than this release, of the CRDs of the enabled kinds.
+
+Called as (dict "root" . "crds" <CRD name -> the object found, or empty>). oasgen-provider writes the owner of a CRD as
+<namespace>/<RestDefinition name> in the annotation krateo.io/owned-by-restdefinition, and a RestDefinition of this chart is
+called <release>-<lower-case kind> in the release's namespace. Returns the foreign owners separated by spaces, or empty.
+*/}}
+{{- define "github-provider-kog.foreignOwners" -}}
+{{- $root := .root -}}
+{{- $crds := .crds -}}
+{{- $owners := list -}}
+{{- range $kind, $plural := include "github-provider-kog.plurals" $root | fromYaml -}}
+{{- if include "github-provider-kog.kindEnabled" (list $root $kind) -}}
+{{- $crd := index $crds (printf "%s.%s" $plural $root.Values.resourceGroup) | default dict -}}
+{{- $owner := dig "metadata" "annotations" "krateo.io/owned-by-restdefinition" "" $crd -}}
+{{- $me := printf "%s/%s-%s" $root.Release.Namespace $root.Release.Name (lower $kind) -}}
+{{- if and $owner (ne $owner $me) -}}{{- $owners = append $owners $owner -}}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- join " " $owners -}}
+{{- end -}}
+
+{{/*
+github-provider-kog.ownerExists: "true" when one of the owners is still there.
+
+Called as (dict "owners" <result of foreignOwners> "restDefinitions" <the RestDefinitions found>). An owner that has gone does not block.
+*/}}
+{{- define "github-provider-kog.ownerExists" -}}
+{{- $owners := splitList " " .owners -}}
+{{- $exists := "" -}}
+{{- range .restDefinitions -}}
+{{- if has (printf "%s/%s" .metadata.namespace .metadata.name) $owners -}}{{- $exists = "true" -}}{{- end -}}
+{{- end -}}
+{{- $exists -}}
+{{- end -}}

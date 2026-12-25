@@ -141,9 +141,15 @@ $ helm upgrade --install github-provider-kog ./chart --namespace krateo-system
 
 ## Configure
 
-The chart surface is two values: `kinds`, which picks the kinds to render (default all 34, each one a controller pod), and `resourceGroup` (default `github.krateo.io`) — the API
-group the generated CRDs land under. Everything else is fixed mapping in `chart/assets/`
+The chart surface is four values: `kinds`, which picks the kinds to render (default all 34, each one a controller pod), `githubBaseUrl` (GitHub Enterprise; empty means github.com), `resourceGroup` (default `github.krateo.io`) — the API
+group the generated CRDs land under — and `checkExistingInstallation` (default `true`, see below). Everything else is fixed mapping in `chart/assets/`
 and `chart/templates/`.
+
+**One installation per cluster.** Install this chart once per kind and cluster. From the release after 0.27.2 a second copy that asks
+for a kind another live installation already owns is refused at render time, before anything is created: a refused second copy
+used to stay behind, and deleting it damaged the first. Two installations with no kind in common are allowed.
+See [docs/usage.md](docs/usage.md#one-installation-per-kind-and-cluster), including how to remove a refused second copy of 0.27.2 or
+older that you already have.
 
 Authentication is provisioned **out-of-band**. Each RestDefinition's OpenAPI declares a
 bearer `securityScheme`, so oasgen generates a per-kind `<Kind>Configuration` CRD and

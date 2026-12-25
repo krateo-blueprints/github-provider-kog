@@ -1,0 +1,28 @@
+{{- /*
+One installation per kind and cluster. A CRD has one owner: oasgen-provider's controller takes the first RestDefinition of a kind
+by namespace and name (oasgen-provider#1380), and a second copy leaves its RestDefinitions refused and stuck, and deleting it
+damages the first. So a second copy is refused HERE, before anything is created. This template renders nothing. `helm template`
+sees no cluster: no check.
+
+`checkExistingInstallation: false` makes no lookup at all, for accounts that may not read these objects. Only an explicit false does:
+a release upgraded with --reuse-values has no such value, and keeps the check.
+
+The RestDefinitions are listed across the cluster, and only when a CRD names another owner: a read by name would make Krateo write a
+Role into the owner's namespace, which may no longer exist. The sentence below is fixed text: nothing read from the cluster is in it.
+*/ -}}
+{{- if ne (toString .Values.checkExistingInstallation) "false" }}
+{{- $crds := dict }}
+{{- range $kind, $plural := include "github-provider-kog.plurals" . | fromYaml }}
+{{- if include "github-provider-kog.kindEnabled" (list $ $kind) }}
+{{- $name := printf "%s.%s" $plural $.Values.resourceGroup }}
+{{- $_ := set $crds $name (lookup "apiextensions.k8s.io/v1" "CustomResourceDefinition" "" $name) }}
+{{- end }}
+{{- end }}
+{{- $owners := include "github-provider-kog.foreignOwners" (dict "root" . "crds" $crds) }}
+{{- if $owners }}
+{{- $found := lookup "ogen.krateo.io/v1alpha1" "RestDefinition" "" "" }}
+{{- if include "github-provider-kog.ownerExists" (dict "owners" $owners "restDefinitions" (dig "items" (list) $found)) }}
+{{- fail "github-provider-kog is already installed in this cluster for one or more of these kinds. One installation per kind and cluster: use the existing one and delete this one, or choose other `kinds`. The owner is named in the annotation krateo.io/owned-by-restdefinition of the CustomResourceDefinition of the kind" }}
+{{- end }}
+{{- end }}
+{{- end }}

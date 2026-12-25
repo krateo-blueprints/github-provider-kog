@@ -116,6 +116,8 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8081/healthz && break; sleep 1; done
           curl -fsS http://127.0.0.1:8081/healthz
       - run: python3 hack/render_crds.py . "$RUNNER_TEMP/rendered.json"
+      # The plural table of the one-installation check against the plurals oasgen-render generates, kind by kind.
+      - run: python3 hack/assert-one-copy.py . "$RUNNER_TEMP/rendered.json"
       - run: python3 hack/assert-cel-rules.py --self-test
       - run: python3 hack/assert-cel-rules.py . "$RUNNER_TEMP/rendered.json"
       - run: python3 hack/assert-cel-rules.py --validate-examples . "$RUNNER_TEMP/rendered.json"
@@ -144,6 +146,17 @@ jobs:
       # main's ruleset requires a fixed list of check names. Images: ghcr.io (oasgen-provider) and docker.io
       # (python:3.12-alpine, by digest, for the fake).
       - run: hack/floor-runtime.sh --context kind-cel-admit .
+
+  # A second copy of the chart is refused at render time (chart/templates/once.yaml). The table of CRD plurals it reads
+  # and the decision it takes are connected to nothing else: a wrong plural reads "no owner" and lets a copy through.
+  one-copy-per-cluster:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python3 hack/assert-one-copy.py .
 
   # githubBaseUrl (GitHub Enterprise) must reach every RestDefinition as spec.serverURL, and only
   # when set: a kind that missed it would send the Enterprise token to api.github.com.

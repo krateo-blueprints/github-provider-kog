@@ -59,6 +59,11 @@
       "pattern": "^$|^https?://[^/\\s]+(/[^\\s]*)?$",
       "description": "GitHub Enterprise API base URL (e.g. https://ghe.corp.example.com/api/v3, or https://api.<subdomain>.ghe.com). Empty means github.com. Requires oasgen-provider >= 0.52.0."
     },
+    "checkExistingInstallation": {
+      "type": "boolean",
+      "default": true,
+      "description": "Refuse a kind that another live installation of this chart already owns (one installation per kind and cluster). Reads CustomResourceDefinitions and RestDefinitions; false for an account without that right, on install and on every upgrade."
+    },
     "global": {
       "type": "object",
       "title": "Global values",

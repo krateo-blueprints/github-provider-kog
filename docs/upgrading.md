@@ -22,6 +22,19 @@ is destroyed. But the new shape never takes until you perform the migration belo
 > compositions and the new kinds arriving owned (*the empty cluster*). Same ordering, same gates, same halt
 > triggers on both; the shape differences are called out inline.
 
+## Upgrading to the release after 0.27.2: one installation per kind and cluster
+
+The main chart gains the value `checkExistingInstallation` (default `true`) and refuses to render when another live installation
+already owns one of the kinds it renders ([usage](./usage.md#one-installation-per-kind-and-cluster)). **An installation that is the
+only one passes**, whether it is upgraded through core-provider or with plain `helm upgrade`: the owner of its kinds is itself, and
+the RestDefinitions are not written again. There is no floor change and nothing changes in what is rendered.
+
+- With plain Helm, the account that upgrades needs `get` on CustomResourceDefinitions (and `list` on RestDefinitions when another
+  owner is named). Without it set `checkExistingInstallation=false` now and on every later upgrade.
+- If a refused second copy of 0.27.2 or older still exists, the first installation can be upgraded all the same, because it owns the
+  CRDs. **Don't just delete the refused copy**: follow
+  [these steps](./usage.md#removing-an-existing-refused-second-copy).
+
 ## Upgrading to the next release: `RepoCustomPropertyValue` refuses names and values GitHub cannot store
 
 `RepoCustomPropertyValue` now carries GitHub's documented limits in its CRD (source: GitHub's documentation, "Managing custom
