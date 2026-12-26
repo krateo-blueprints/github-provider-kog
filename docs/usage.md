@@ -92,7 +92,22 @@ This is for a second copy of 0.27.2 or older that oasgen-provider refused. Delet
 RestDefinitions stay in deletion ([oasgen-provider#1383](https://github.com/krateo-platformops/oasgen-provider/issues/1383)), and
 the controllers of the first copy may follow them
 ([oasgen-provider#1380](https://github.com/krateo-platformops/oasgen-provider/issues/1380)). The resources of the first copy are then
-no longer maintained and can't be deleted. Remove it like this. `SECOND` is the namespace of the **refused** copy.
+no longer maintained and can't be deleted.
+
+**Update oasgen-provider to 1.24.0 or later first.** Refused RestDefinitions that are stuck in deletion then go by themselves, with
+nothing cleared by hand. Measured with this chart and 2 kinds, one run each:
+
+| Before the update | Second copy in | After the update to 1.24.0 |
+|---|---|---|
+| 1.22.0 or 1.23.0 | another namespace | the first copy works again without further steps |
+| 1.23.0 | the same namespace | the stuck copy went after 6 s, but the first copy did **not** recover: see [Repairing the first copy](#repairing-the-first-copy) |
+
+**Don't rely on `Ready`.** In the last case a `Repository` said `Ready=True` for about 82 minutes while no controller was running: the
+status keeps its last value when nobody is left to change it. Check the controllers and their access rights instead.
+
+#### If you can't update yet
+
+These steps were measured on oasgen-provider 1.21.0 and 1.22.0, **not on 1.23.0**. `SECOND` is the namespace of the **refused** copy.
 
 1. Delete its composition of github-provider-kog-config, then its composition of github-provider-kog. Don't wait for the second.
 2. List its RestDefinitions, and for each one the owner of its kind:
@@ -113,17 +128,38 @@ no longer maintained and can't be deleted. Remove it like this. `SECOND` is the 
    Never do this to a RestDefinition that is named there: it belongs to the working copy, and its finalizer protects your resources.
    The finalizer that holds a refused one is `managedresource.krateo.io/finalizer`.
 
-**Do this before you update oasgen-provider to 1.23.0.** On 1.23.0 a refused copy still stays in deletion, and with one present the
-update can remove access rights of the working copy (measured with azuredevops-provider-kog).
-
-The same steps repair a first copy that is already damaged. Measured with chart 0.27.2 and oasgen-provider 1.21.0: released right after
-the deletion, the first copy was never disturbed; released 8 minutes later, its resources were Ready again after 2 minutes.
+The same steps repair a first copy that is already damaged, as long as its access rights still exist. Measured with chart 0.27.2 and
+oasgen-provider 1.21.0: released right after the deletion, the first copy was never disturbed; released 8 minutes later, its resources
+were Ready again after 2 minutes. They don't bring back access rights that are gone, which can happen on 1.23.0.
 
 Until you do this, a refused copy with the same values does no harm. If the two copies have **different values**, for example another
 `githubBaseUrl`, don't leave it in place.
 
 Updating the first installation to the release with the check works while that stuck copy is there: the first installation is the
 owner of the CRDs, so the check lets it pass.
+
+#### Repairing the first copy
+
+Only if a kind's controller is still not available after the update to 1.24.0. `FIRST` is the namespace of the **working** copy.
+
+1. Find the controllers that aren't available. Their names end in `-<kind>-controller`:
+
+   ```sh
+   FIRST=<namespace of the first copy>
+   kubectl get deployments -n "$FIRST"
+   ```
+
+2. Delete the Deployment of one such controller, and only that. oasgen-provider creates it again together with its access rights:
+
+   ```sh
+   kubectl delete deployment <release>-<kind>-controller -n "$FIRST"
+   ```
+
+3. Wait until it is available again, then do the same for the next kind.
+
+Measured once, on 1.24.0, after 1.23.0 had removed the access rights of both kinds: the first kind was complete after 25 s and the second
+after 65 s, a change made on GitHub's side was corrected again, no object was created or deleted there, and the RestDefinitions and CRDs
+stayed the same objects. Waiting 30 minutes after the update, and restarting oasgen-provider and waiting another 30, had not helped.
 
 ## Provision the token and the Configuration CRs
 
@@ -930,6 +966,12 @@ spec:
   values_editable_by: org_actors
 ```
 
+- **A `CustomProperty` takes over a definition that already exists in the organization.** If one with the same name is there, the CR
+  replaces it with its own spec, and deleting the CR deletes it together with its values. There is no refusal for this yet
+  ([oasgen-provider#1402](https://github.com/krateo-platformops/oasgen-provider/issues/1402)). To look first, create the CR with the
+  annotation `krateo.io/management-policy: observe`: nothing is written, and the name is free only if the CR says
+  `Ready=False` with reason `CreateWithheldByPolicy`. A token without the necessary rights can get the same answer, so check that too.
+  To keep the definition when the CR is deleted, set `krateo.io/deletion-policy: orphan`.
 - **`CustomProperty`'s `PUT` is an upsert**, so create and update are the same call:
   editing `allowed_values`, `required` or `default_value` reconciles straight back onto
   the definition. Deleting the CR removes the definition **and the values set on every
