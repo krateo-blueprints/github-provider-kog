@@ -59,6 +59,9 @@ spec:
 | `secretKey` | `token` | the key inside that Secret |
 | `resourceGroup` | `github.krateo.io` | must be the same as in github-provider-kog |
 
+A second copy of this package in another namespace is allowed: it only creates configurations there, for the kinds that already exist.
+It is github-provider-kog that must be installed once per kind and cluster.
+
 **How to see that it worked:** the composition shows `Synced: True` and `Ready: Unknown` with the reason `ZeroEvidence`. That is
 the end state and not a fault. The configurations have no status of their own, so Krateo has nothing to judge, and counts
 the package as healthy.

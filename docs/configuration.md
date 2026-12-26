@@ -9,7 +9,7 @@ timestamp: 2026-09-09T00:00:00Z
 
 # Configuration
 
-The chart surface is deliberately tiny — two values. Everything else is fixed mapping
+The chart surface is deliberately tiny — four values. Everything else is fixed mapping
 (`chart/assets/`, `chart/templates/`).
 
 ## Chart values
@@ -21,6 +21,8 @@ The chart surface is deliberately tiny — two values. Everything else is fixed 
 |---|---|---|
 | `resourceGroup` | `github.krateo.io` | the API group every generated CRD lands under — 34 resource kinds plus a `<Kind>Configuration` auth kind for each. Referenced by every RestDefinition's `spec.resourceGroup`. |
 | `kinds` | `[]` | which kinds to render, by Kind name. Empty renders all 34. |
+| `githubBaseUrl` | `""` | GitHub Enterprise API base URL; empty means github.com ([below](#github-enterprise-githubbaseurl)). |
+| `checkExistingInstallation` | `true` | refuse to render when another live installation already owns one of the enabled kinds ([below](#one-installation-per-kind-and-cluster)). `false` for an account that may not read CRDs and RestDefinitions. |
 | `global` | `{}` (object) | Helm global values, injected by the chart-inspector / when used as a subchart. |
 
 The values stay flat on purpose: when the chart is installed as a Krateo component the
@@ -79,6 +81,17 @@ As a Krateo component, set it on the composition's spec, for example through the
   deletes its RestDefinition, and oasgen-provider then drops the kind's CRD. While CRs still
   exist it refuses: the RestDefinition stays in deletion and the controller keeps running
   until they are gone. Adding a kind back generates it again.
+
+### One installation per kind and cluster
+
+`chart/templates/once.yaml` renders nothing; it fails the render when a CustomResourceDefinition of an enabled kind names, in
+`krateo.io/owned-by-restdefinition`, an owner other than this release (`<namespace>/<release>-<kind>`) and that owner's RestDefinition
+still exists. It reads the CRDs by name from a table of the 34 plurals in `_helpers.tpl` (two are irregular: `actionsvariablerepoes`,
+`teamrepoes`), and lists RestDefinitions only when a foreign owner is named. `hack/assert-one-copy.py` (the `one-copy-per-cluster`
+lint job) checks the table against the rd-* templates and, in the `oas-adherence` job, against the plurals oasgen-render generates;
+it tests each branch of the decision on fake objects and proves, by mutation, that each branch matters. The refusal text is fixed:
+the sentence checker of the blueprint catalogue requires that. What it means for an operator is in
+[usage](./usage.md#one-installation-per-kind-and-cluster).
 
 ### The config chart
 

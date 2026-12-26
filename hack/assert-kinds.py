@@ -46,6 +46,8 @@ for stem, kind in kinds.items():
 
 rendered = {os.path.basename(p) for p in glob.glob(os.path.join(templates, "*.yaml"))}
 expected = {f"rd-{s}.yaml" for s in kinds} | {f"configmap-{s}.yaml" for s in kinds}
+# once.yaml renders nothing: the one-installation-per-cluster check (hack/assert-one-copy.py tests it).
+expected.add("once.yaml")
 for name in sorted(rendered - expected):
     errors.append(f"{name}: template with no kind")
 
