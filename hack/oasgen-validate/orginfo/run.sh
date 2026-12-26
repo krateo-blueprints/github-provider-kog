@@ -17,9 +17,9 @@
 #  E3     the name gets another id: status.id follows within 420 s, Ready=True.
 #  E4     the read fails with 500: Ready=Unknown/ObserveFailed, status.id and status.login unchanged after a further 200 s.
 #         CONTROL: when GitHub answers again with a new id, status follows and Ready=True.
-#  E5     unknown name: Ready=False/NoCreateVerbDeclared, no status.id, still so after 400 s with at least 2 GETs.
+#  E5     unknown name: Ready=False/CreateNotDeclared, no status.id, still so after 400 s with at least 2 GETs.
 #         CONTROL: when the name appears, the same CR becomes Ready with its id.
-#  E6     a known name disappears: Ready=False/NoCreateVerbDeclared and status.id KEEPS the last value (documented in docs/usage.md).
+#  E6     a known name disappears: Ready=False/CreateNotDeclared and status.id KEEPS the last value (documented in docs/usage.md).
 #  E7     spec.org edited to another organization: status follows, Ready=True (the edit is not reported as one that cannot be applied).
 #  E8     delete, of a Ready CR, of a CR for an unknown name, and of a CR whose reads fail: each is gone within 120 s and is not read
 #         again in the 400 s after.
@@ -194,7 +194,7 @@ chk E4e "CONTROL: Ready again" "$(wait_for rdy info-a $R 60)" $R
 
 echo "== E5 unknown organization"
 ctl _marker/e5a; mkcr info-ghost ghost-org
-NF=False/NoCreateVerbDeclared
+NF=False/CreateNotDeclared
 chk E5a "Ready" "$(wait_for rdy info-ghost $NF 420)" $NF
 ctl _marker/e5b; sleep 400; ctl _marker/e5c; getlog
 atleast E5b "GETs in the 400 s after" "$(nget ghost-org e5b e5c)" 2

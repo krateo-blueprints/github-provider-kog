@@ -18,7 +18,7 @@ spec:
     configurationFields: []
     # One verb, on purpose. With no create, update or delete verb the controller can only read:
     # deleting the CR releases it without any request to GitHub, and a 404 shows as Ready=False
-    # with reason NoCreateVerbDeclared.
+    # with reason CreateNotDeclared.
     #
     # compareScope is left unset (fullSpec). "identifiersAndStatus" would report an edit of spec.org
     # as a change that is never applied, although it changes which organization is read.

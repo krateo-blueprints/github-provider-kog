@@ -1327,7 +1327,7 @@ nothing:
 | GitHub answers | The CR shows | `status.id` |
 |---|---|---|
 | 200 | `Ready=True` | the id GitHub returned at the last read |
-| 404: no organization of that name (a user account is not one) | `Ready=False`, reason `NoCreateVerbDeclared` ("this kind cannot create", which here means: not found) | not set for a name never found; otherwise the last value read |
+| 404: no organization of that name (a user account is not one) | `Ready=False`, reason `CreateNotDeclared` ("the external API declares no create verb", which here means: not found) | not set for a name never found; otherwise the last value read |
 | an error such as 500 | `Ready=Unknown`, reason `ObserveFailed` | the last value read |
 
 **How fresh it is.** The controller reads at every resync, 3 minutes by default, and when the CR changes. So a change on
