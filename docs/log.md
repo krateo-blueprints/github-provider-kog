@@ -11,6 +11,12 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-26 — what stays after removal, with oasgen-provider 1.22.0
+
+The README names three more things that stay: one `...-controller-digest-key` Secret per kind (new with oasgen-provider 1.22.0), one
+Lease per kind, and one Lease per installed package and version. The usage guide says to remove a refused second copy before an update to oasgen-provider 1.23.0. No change to what the
+chart renders.
+
 ## 2026-12-25 — one installation per kind and cluster (not released)
 
 The main chart refuses to render when another live installation already owns one of the kinds it is asked to install, so a second

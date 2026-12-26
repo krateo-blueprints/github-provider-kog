@@ -129,10 +129,16 @@ No program, no access right and no GitHub resource definition stays. These objec
 | one configuration definition (CRD) per kind you had | `<kind>configurations.github.krateo.io` |
 | a rule that writes a version label on GitHub resources, in two parts | `MutatingAdmissionPolicy` and `MutatingAdmissionPolicyBinding` `krateo-oas-version-github-krateo-io` |
 | an entry Kubernetes makes itself while a definition in the group exists | `APIService` `v1alpha1.github.krateo.io` |
+| one Secret per kind, with oasgen-provider 1.22.0 or later | `<release>-<kind>-controller-digest-key` |
+| one Lease per kind | `<kinds>-github.krateo.io-v1alpha1` |
+| one Lease per installed package and version | `v<version>.githubproviderkogs.composition.krateo.io`, `v<version>.githubproviderkogconfigs.composition.krateo.io` |
 
-oasgen-provider creates the first two and doesn't remove them
-([issue 1375](https://github.com/krateo-platformops/oasgen-provider/issues/1375)). If you install the package again, they are
-used again. Your token Secret stays too, because you created it.
+oasgen-provider and its controllers create all but the third and the last, and don't remove them
+([issue 1375](https://github.com/krateo-platformops/oasgen-provider/issues/1375)). The last one comes from the controller with which
+core-provider installs a package. If you install the package again, the
+definitions, the rule and the Leases are used again. The Secrets hold a random key with which a controller notices that a Secret
+value has changed. They are no credentials, and a new installation makes new ones. Your token Secret stays too, because you
+created it.
 
 To remove them as well, once no other package uses the group `github.krateo.io`. This also deletes every configuration
 object you still have in it:
@@ -140,6 +146,16 @@ object you still have in it:
 ```console
 kubectl get crd -o name | grep 'configurations.github.krateo.io' | xargs kubectl delete
 kubectl delete mutatingadmissionpolicybinding,mutatingadmissionpolicy krateo-oas-version-github-krateo-io
+kubectl get lease -n krateo-system -o name \
+  | grep -E -- '-github\.krateo\.io-|\.githubproviderkog(config)?s\.composition\.krateo\.io$' | xargs kubectl delete -n krateo-system
+```
+
+The Secrets of this installation begin with its release name, for example `github-provider-kog-abc123`. Delete only those: other
+providers use the same ending.
+
+```console
+kubectl get secret -n krateo-system -o name | grep '/github-provider-kog-abc123-.*-controller-digest-key$' \
+  | xargs kubectl delete -n krateo-system
 ```
 
 ## More

@@ -111,6 +111,10 @@ no longer maintained and can't be deleted. Remove it like this. `SECOND` is the 
    ```
 
    Never do this to a RestDefinition that is named there: it belongs to the working copy, and its finalizer protects your resources.
+   The finalizer that holds a refused one is `managedresource.krateo.io/finalizer`.
+
+**Do this before you update oasgen-provider to 1.23.0.** On 1.23.0 a refused copy still stays in deletion, and with one present the
+update can remove access rights of the working copy (measured with azuredevops-provider-kog).
 
 The same steps repair a first copy that is already damaged. Measured with chart 0.27.2 and oasgen-provider 1.21.0: released right after
 the deletion, the first copy was never disturbed; released 8 minutes later, its resources were Ready again after 2 minutes.
