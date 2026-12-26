@@ -7,7 +7,7 @@ The refusal reads the CRDs of the enabled kinds, so the table of their plural na
 in each branch. Nothing else notices when either is wrong: a wrong plural reads "no owner" and the check silently lets a second
 copy through.
 
-  1. the kind table lists exactly the kinds of the rd-* templates (34);
+  1. the kind table lists exactly the kinds of the rd-* templates (35);
   2. (with rendered.json from hack/render_crds.py) it equals the plurals oasgen-render generates, kind by kind;
   3. the decision on fake objects, each case as a verdict rendered by helm;
   4. each branch of the decision, mutated, must turn at least one case red (the cases are not vacuous);
@@ -56,10 +56,10 @@ for name in sorted(os.listdir(os.path.join(root, "chart/templates"))):
             kinds.add(m.group(1))
 if set(table) != kinds:
     fail("the kind table differs from the rd-* templates: %s" % sorted(set(table) ^ kinds))
-elif len(kinds) != 34:
-    fail("expected 34 kinds, found %d" % len(kinds))
+elif len(kinds) != 35:
+    fail("expected 35 kinds, found %d" % len(kinds))
 else:
-    ok("the kind table lists the 34 kinds of the rd-* templates")
+    ok("the kind table lists the 35 kinds of the rd-* templates")
 
 
 # ---- 2. the table against what oasgen generates
@@ -258,10 +258,10 @@ else:
 with open(once_path, "w") as f:
     f.write(once)
 out = helm()
-if out.returncode or out.stdout.count("\nkind: RestDefinition") + out.stdout.startswith("kind: RestDefinition") < 34:
-    fail("the chart does not render 34 RestDefinitions with the check on: " + out.stderr.strip()[:200])
+if out.returncode or out.stdout.count("\nkind: RestDefinition") + out.stdout.startswith("kind: RestDefinition") < 35:
+    fail("the chart does not render 35 RestDefinitions with the check on: " + out.stderr.strip()[:200])
 else:
-    ok("helm template without a cluster renders the 34 RestDefinitions")
+    ok("helm template without a cluster renders the 35 RestDefinitions")
 
 shutil.rmtree(tmp, ignore_errors=True)
 if failures:

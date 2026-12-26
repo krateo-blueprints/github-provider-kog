@@ -1,0 +1,29 @@
+{{- if include "github-provider-kog.kindEnabled" (list . "OrgInfo") -}}
+apiVersion: ogen.krateo.io/v1alpha1
+kind: RestDefinition
+metadata:
+  name: {{ .Release.Name }}-orginfo
+  namespace: {{ .Release.Namespace }}
+spec:
+  {{- include "github-provider-kog.serverURL" . | nindent 2 }}
+  oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-orginfo/orginfo.yaml
+  resourceGroup: {{ .Values.resourceGroup }}
+  resource:
+    kind: OrgInfo
+    # Empty: the organization name is the key and it is carried in the path (spec.org).
+    identifiers: []
+    additionalStatusFields:
+      - id
+      - login
+    configurationFields: []
+    # One verb, on purpose. With no create, update or delete verb the controller can only read:
+    # deleting the CR releases it without any request to GitHub, and a 404 shows as Ready=False
+    # with reason NoCreateVerbDeclared.
+    #
+    # compareScope is left unset (fullSpec). "identifiersAndStatus" would report an edit of spec.org
+    # as a change that is never applied, although it changes which organization is read.
+    verbsDescription:
+      - action: get
+        method: GET
+        path: /orgs/{org}
+{{- end }}

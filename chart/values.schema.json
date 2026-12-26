@@ -30,6 +30,7 @@
           "Issue",
           "Label",
           "Milestone",
+          "OrgInfo",
           "OrgMembership",
           "OrgRuleset",
           "OrgWebhook",

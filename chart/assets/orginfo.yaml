@@ -1,0 +1,52 @@
+openapi: 3.0.3
+info:
+  version: 2022-11-28
+  title: GitHub v3 REST API - Organization information
+servers:
+  - url: https://api.github.com
+paths:
+  # READ ONLY. GitHub also defines PATCH (change the organization's settings) and DELETE (delete the
+  # organization) on this path. Neither is in this document and neither is a verb of the kind, so no
+  # CR can change or delete an organization (hack/assert-oas-operations.py, EXCEPTIONS).
+  "/orgs/{org}":
+    get:
+      summary: Get an organization
+      operationId: orgs/get
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Organization'
+        '404':
+          description: Resource not found
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+  parameters:
+    org:
+      name: org
+      in: path
+      required: true
+      description: The organization name. It is not case sensitive.
+      schema:
+        type: string
+  schemas:
+    # Two fields of GitHub's answer. The rest (plan, billing, member settings) is not copied into any
+    # status.
+    Organization:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: GitHub's numeric id of the organization. It does not change when the organization is renamed.
+        login:
+          type: string
+          description: The organization name as GitHub writes it.
+security:
+  - accessToken: []

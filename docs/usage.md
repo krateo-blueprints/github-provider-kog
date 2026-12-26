@@ -1,7 +1,7 @@
 ---
 type: Usage
 title: github-provider-kog — usage
-description: How to run the provider — install it as a Krateo component, provision the GitHub token Secret and one Configuration CR per kind (all 34 may share a single name), create the destination repository with Repository, drive the other 33 kinds group by group (access, repository configuration, CI/CD, work tracking, governance), and verify the generated CRDs and controllers. The chart ships no runtime component of its own.
+description: How to run the provider — install it as a Krateo component, provision the GitHub token Secret and one Configuration CR per kind (all 35 may share a single name), create the destination repository with Repository, drive the other 34 kinds group by group (access, repository configuration, CI/CD, work tracking, governance), and verify the generated CRDs and controllers. The chart ships no runtime component of its own.
 resource: oci://ghcr.io/krateo-blueprints/charts/github-provider-kog
 tags: [krateo, install, oasgen-provider, github]
 timestamp: 2026-09-09T00:00:00Z
@@ -20,11 +20,11 @@ Before that the floor was 0.52.0, which adds `RestDefinition.spec.serverURL`, wh
 (below it the field would be dropped silently and requests would reach api.github.com). Before
 that the floor was 0.38.0, where the `GitRef` pattern admission guard reaches the generated CRD. `GitRef`'s
 create resolves its base sha with `dependentLookups`, a primitive that landed in 0.36.0.
-27 of 34 kinds also set `compareScope: updatable`, a value
+27 of 35 kinds also set `compareScope: updatable`, a value
 `RestDefinition` CRDs below 0.23.0 reject on apply so their kinds never appear — the
 earlier floor, now subsumed by 1.14.0.
 
-Nothing else is required. The chart renders 34 ConfigMaps and 34 RestDefinitions and
+Nothing else is required. The chart renders 35 ConfigMaps and 35 RestDefinitions and
 nothing more: there is no Deployment, no Service and no image of its own to pull. Every
 verb of every kind is a native call to `api.github.com`, made by the
 rest-dynamic-controller oasgen-provider generates.
@@ -183,7 +183,7 @@ A classic token needs `repo`; a fine-grained token needs the organization permis
 token scoped for one repository's settings drives those kinds and fails on `Repository`
 alone.
 
-The 34 kinds spread the same way: a single PAT can drive the whole chart, but the rights
+The 35 kinds spread the same way: a single PAT can drive the whole chart, but the rights
 it needs grow with the groups you actually use.
 
 | kinds | what the token must be allowed to do | classic scope |
@@ -215,14 +215,14 @@ session (keycloak-provider-kog), running this chart's `PullRequest` kind with a 
 scoped to a single repository.
 
 Then one Configuration per kind. They may all share a name — the kind is implied by the
-resource that references it — which is why `chart/samples/configurations.yaml` ships 32
-of the 34 under the same `github-blueprints-config` — all but `UserRepository`, whose
+resource that references it — which is why `chart/samples/configurations.yaml` ships 34
+of the 35 under the same `github-blueprints-config` — all but `UserRepository`, whose
 repositories are created in the token's own account, so it gets its own Configuration
 carrying the intended user's token:
 
 ```yaml
 apiVersion: github.krateo.io/v1alpha1
-kind: RepositoryConfiguration    # one of 34: TeamConfiguration, RepoRulesetConfiguration,
+kind: RepositoryConfiguration    # one of 35: TeamConfiguration, RepoRulesetConfiguration,
                                  # LabelConfiguration, EnvironmentConfiguration,
                                  # CustomPropertyConfiguration, …
 metadata:
@@ -253,7 +253,7 @@ is created and stored by an operator, never handled by the browser or snowplow.
 ## Create the destination repository
 
 `Repository` creates the repo every other repository-scoped kind then configures, so it
-comes **first**. Like all 34 kinds it is fully native: create (`POST /orgs/{org}/repos`)
+comes **first**. Like all 35 kinds it is fully native: create (`POST /orgs/{org}/repos`)
 and get/update (`GET`/`PATCH /repos/{org}/{name}`) go straight to
 `api.github.com`. See `chart/samples/test-repository.yaml`:
 
@@ -507,11 +507,11 @@ and lifts `sha`/`html_url` to the root with `responseTransform`s, and drops a st
 on create with `requestTransform: del(.sha)` — the `status.sha` the update and delete
 bodies need is auto-populated, so no pre-call read is required.
 
-What is left in the chart is 34 native kinds and no runtime component at all.
+What is left in the chart is 35 native kinds and no runtime component at all.
 
-## The other 33 kinds
+## The other 34 kinds
 
-`Repository` creates the destination; the other 33 kinds cover the rest of a repository's
+`Repository` creates the destination; the other 34 kinds cover the rest of a repository's
 and an organization's configuration. They share a shape — reference a
 `<Kind>Configuration`, name the target with GitHub's own path parameters (`owner`/`repo`,
 or `org`), set the fields, apply — and every verb of every one of them is native
@@ -1298,6 +1298,47 @@ out-of-band removal, an update, the clearing `PUT` at delete, and the six admiss
 ([oasgen-validation](./oasgen-validation.md)).
 property (which applies to every repository of the organization).
 
+### Lookups — read only
+
+#### `OrgInfo` — look up an organization's numeric id
+
+An `OrgInfo` CR reads `GET /orgs/{org}` and writes two fields into `status`: `id`, GitHub's numeric id of the organization, and
+`login`, its name as GitHub writes it. `spec.org` is the name (not case sensitive). The kind has no create, update or delete
+verb, so **nothing is ever written to GitHub**, and deleting the CR sends no request at all.
+
+```yaml
+apiVersion: github.krateo.io/v2022-11-28
+kind: OrgInfo
+metadata:
+  name: org-info
+  namespace: krateo-system
+spec:
+  configurationRef:
+    name: github-blueprints-config
+  org: your-organization
+```
+
+**This is general information and no proof of access.** GitHub answers this request for any organization, so a filled
+`status.id` does not show that the token can do anything with that organization.
+
+**Read `status.id` only while the CR is `Ready=True`.** The values stay in `status` after a later read that fails or finds
+nothing:
+
+| GitHub answers | The CR shows | `status.id` |
+|---|---|---|
+| 200 | `Ready=True` | the id GitHub returned at the last read |
+| 404: no organization of that name (a user account is not one) | `Ready=False`, reason `NoCreateVerbDeclared` ("this kind cannot create", which here means: not found) | not set for a name never found; otherwise the last value read |
+| an error such as 500 | `Ready=Unknown`, reason `ObserveFailed` | the last value read |
+
+**How fresh it is.** The controller reads at every resync, 3 minutes by default, and when the CR changes. So a change on
+GitHub (for example a name that now belongs to another organization, with another id) reaches `status.id` within about 3
+minutes. Each CR costs one request per resync, about 20 an hour, against the token's rate limit. The interval is the
+`REST_CONTROLLER_RESYNC_INTERVAL` setting of the generated controllers, set on oasgen-provider for the whole cluster, not per CR.
+
+It needs no more than the chart's floor, oasgen-provider 1.14.0. The CI layer `orginfo` (`hack/oasgen-validate/orginfo`, a
+fake GitHub) checks the rows of the table, a changed id, and that no request but `GET` is ever sent
+([oasgen-validation](./oasgen-validation.md)).
+
 ## Held Ready reasons (classified terminal)
 
 `CorrelationTokenMissing`, `SpecChangeNoUpdateVerb`, `SpecChangeOutsideCompareScope` and `CreateRefusedPersistently` are
@@ -1377,7 +1418,7 @@ Revert the edit to clear `SpecChangeOutsideCompareScope` / `SpecChangeNoUpdateVe
 
 ```console
 $ # oasgen should generate a CRD per kind, plus a <Kind>Configuration CRD for each
-$ kubectl get crd | grep -c github.krateo.io     # 68 = 34 kinds + 34 Configurations
+$ kubectl get crd | grep -c github.krateo.io     # 70 = 35 kinds + 35 Configurations
 $ kubectl get restdefinitions.ogen.krateo.io -n krateo-system
 $ # and a rest-dynamic-controller Deployment per kind it has reconciled
 $ kubectl get deploy -n krateo-system \
@@ -1385,7 +1426,7 @@ $ kubectl get deploy -n krateo-system \
 ```
 
 Every Deployment that shows up there was generated by oasgen-provider, because the chart
-ships none of its own: the release renders 34 ConfigMaps and 34 RestDefinitions and
+ships none of its own: the release renders 35 ConfigMaps and 35 RestDefinitions and
 nothing else.
 
 Four RestDefinitions carry `SchemaWarnings` Warning events (and `status.schemaWarnings`) on
@@ -1736,7 +1777,7 @@ it is released within 10 s with the event, as for a readable credential.
 To trace what a kind's controller does against GitHub, set the opt-in
 `krateo.io/connector-verbose: "true"` annotation on a single CR and read that kind's own
 controller's logs. There is one log to check per kind and no second place to look: with all
-34 kinds native, nothing sits in front of them. The annotation works only on the CR being
+35 kinds native, nothing sits in front of them. The annotation works only on the CR being
 reconciled: the controller reads it from that object, so setting it on a RestDefinition does
 nothing (oasgen-provider#552).
 

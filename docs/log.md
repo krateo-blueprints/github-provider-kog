@@ -11,6 +11,11 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-26 — `OrgInfo`, a read-only lookup (not released)
+
+New kind `OrgInfo`: it reads `GET /orgs/{org}` and writes the organization's numeric id and name into `status`. It has no
+create, update or delete verb. No floor change. The CI layer `orginfo` checks its behaviour against a fake GitHub.
+
 ## 2026-12-26 — a repository that already exists
 
 The usage guide says that a `Repository` CR takes over a repository of the same name, that deleting the CR then deletes it, and how to
