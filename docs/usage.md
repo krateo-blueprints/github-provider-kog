@@ -1300,6 +1300,9 @@ property (which applies to every repository of the organization).
 
 ### Lookups — read only
 
+For both kinds here, the values in `status` belong to the current `spec` only if `Ready=True` and `status.observedGeneration`
+equals `metadata.generation`.
+
 #### `OrgInfo` — look up an organization's numeric id
 
 An `OrgInfo` CR reads `GET /orgs/{org}` and writes two fields into `status`: `id`, GitHub's numeric id of the organization, and

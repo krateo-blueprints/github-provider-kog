@@ -17,6 +17,9 @@
 #         every case and Ready is not True. CONTROL after each: with GitHub answering again, Ready=True and status follows.
 #  P6     GitHub announces a next page for ever: Ready=False with a Pagination reason, the last list is kept.
 #  P7     a successful read after a successful read: whether anything in the object moves is PRINTED (not an expectation).
+#  P10    (runs before P8) spec.org edited to an organization whose reads fail: not Ready, observedGeneration behind generation, the old
+#         list shown; when it answers, the new list, Ready and both generations equal. The first seconds are printed, not judged.
+#         (P2 also checks that observedGeneration equals generation once the list arrived.)
 #  P8     delete: the CR is gone within 120 s and is not read in the 400 s after.
 #  P9     no request but GET reached the fake. CONTROL: a DELETE and a POST sent by the run itself are in the log.
 set -uo pipefail
@@ -168,11 +171,17 @@ YAML
 }
 R=True/Available
 THREE='3 ["zeta","alpha","mid"]'
+# "equal", "behind" or "absent": status.observedGeneration against metadata.generation
+og(){ j "$1" | jq -r 'if .status.observedGeneration == null then "absent" elif .status.observedGeneration < .metadata.generation then "behind" elif .status.observedGeneration == .metadata.generation then "equal" else "ahead" end'; }
+# one line of what a client sees of one CR
+seen(){ j "$1" | jq -c 'def c($t): ([.status.conditions[]?|select(.type==$t)][0]) | if . then "\(.status)/\(.reason)" else "-" end;
+  {generation: .metadata.generation, observedGeneration: .status.observedGeneration, ready: c("Ready"), synced: c("Synced"), values: (.status|del(.conditions, .observedGeneration))}'; }
 
 echo "== P2 three definitions"
 ctl _set/full-org/zeta,alpha,mid; mkcr info-full full-org
 chk P2a "Ready" "$(wait_for rdy info-full $R 600)" $R
 chk P2b "count and names, in GitHub's order" "$(val info-full)" "$THREE"
+chk P2c "observedGeneration equals generation" "$(og info-full)" equal
 
 echo "== P3 no definitions"
 ctl _set/empty-org/-; mkcr info-empty empty-org
@@ -221,6 +230,22 @@ snap(){ j info-full | jq -c '{resourceVersion: .metadata.resourceVersion, condit
 s1=$(snap); ctl _marker/p7a; sleep 420; ctl _marker/p7b; getlog; s2=$(snap)
 atleast P7a "reads in the window" "$(win "$(of full-org) | length" p7a p7b)" 2
 echo "  before: $s1"; echo "  after:  $s2"
+
+echo "== P10 spec.org edited to an organization whose reads fail"
+chk P10-setup "observedGeneration equals generation before the edit" "$(og info-full)" equal
+ctl _set/moved-org/m1,m2; ctl _fail/moved-org/500
+"${K[@]}" -n $NS patch $CRD info-full --type merge -p '{"spec":{"org":"moved-org"}}' >/dev/null || ifail "INSTRUMENT FAILED: P10 patch"
+# recorded, not judged: the first seconds after the edit
+for s in 0 2 3 5; do sleep $s; echo "  after a further $s s: $(seen info-full)"; done 2>&1 | tee "$OUT/first-seconds.txt"
+got=$(notready info-full); sleep 200
+chk P10a "Ready while the new organization cannot be read is not True" "$(case "$(rdy info-full)" in True/*) echo True ;; *) echo not-True ;; esac)" not-True
+chk P10b "observedGeneration stays behind generation" "$(og info-full)" behind
+chk P10c "and the old values are still shown" "$(val info-full)" '3 ["zeta","alpha","mid"]'
+echo "  while failing: $(seen info-full)"
+ctl _ok/moved-org
+chk P10d "the organization answers: the new values" "$(wait_for val info-full '2 ["m1","m2"]' 600)" '2 ["m1","m2"]'
+chk P10e "Ready" "$(wait_for rdy info-full $R 120)" $R
+chk P10f "observedGeneration equals generation again" "$(wait_for og info-full equal 60)" equal
 
 echo "== P8 delete"
 gone(){ local end=$(( $(date +%s) + 120 )); while [ "$(date +%s)" -lt "$end" ]; do

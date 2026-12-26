@@ -21,6 +21,9 @@
 #         CONTROL: when the name appears, the same CR becomes Ready with its id.
 #  E6     a known name disappears: Ready=False/CreateNotDeclared and status.id KEEPS the last value (documented in docs/usage.md).
 #  E7     spec.org edited to another organization: status follows, Ready=True (the edit is not reported as one that cannot be applied).
+#  E10    spec.org edited to an organization whose reads fail: not Ready, observedGeneration behind generation, the old values shown;
+#         when it answers, new values, Ready and both generations equal. What shows in the first seconds is printed, not judged.
+#         (E1 and E7 also check that observedGeneration equals generation once the values arrived.)
 #  E8     delete, of a Ready CR, of a CR for an unknown name, and of a CR whose reads fail: each is gone within 120 s and is not read
 #         again in the 400 s after.
 #  E9     in the whole run no request but GET reached the fake. CONTROL: a DELETE and a POST sent by the run itself to a probe path are
@@ -163,12 +166,19 @@ spec: {configurationRef: {name: cfg}, org: $2}
 YAML
 }
 R=True/Available
+# "equal", "behind" or "absent": status.observedGeneration against metadata.generation
+og(){ j "$1" | jq -r 'if .status.observedGeneration == null then "absent" elif .status.observedGeneration < .metadata.generation then "behind" elif .status.observedGeneration == .metadata.generation then "equal" else "ahead" end'; }
+# one line of what a client sees of one CR
+seen(){ j "$1" | jq -c 'def c($t): ([.status.conditions[]?|select(.type==$t)][0]) | if . then "\(.status)/\(.reason)" else "-" end;
+  {generation: .metadata.generation, observedGeneration: .status.observedGeneration, ready: c("Ready"), synced: c("Synced"), values: (.status|del(.conditions, .observedGeneration))}'; }
+notready(){ local end=$(( $(date +%s) + 420 )) got=; while :; do got=$(rdy "$1"); case "$got" in True/*|-/-) ;; *) break ;; esac; [ "$(date +%s)" -ge "$end" ] && break; sleep 10; done; echo "$got"; }
 
 echo "== E1 the id arrives"
 ctl _set/probe-org/Probe-Org/1234567890; ctl _marker/e1a; mkcr info-a probe-org
 chk E1a "Ready" "$(wait_for rdy info-a $R 600)" $R
 ctl _marker/e1b; getlog
 chk E1b "status id/login" "$(idl info-a)" 1234567890/Probe-Org
+chk E1d "observedGeneration equals generation" "$(og info-a)" equal
 atleast E1c "GETs until Ready" "$(nget probe-org e1a e1b)" 1
 
 echo "== E2 read again, 420 s without edits"
@@ -215,6 +225,22 @@ ctl _set/other-org/Other-Org/555
 chk E7a "status follows the new name" "$(wait_for idl info-a 555/Other-Org 420)" 555/Other-Org
 sleep 200
 chk E7b "Ready, after a further resync" "$(rdy info-a)" $R
+chk E7c "observedGeneration equals generation" "$(og info-a)" equal
+
+echo "== E10 spec.org edited to an organization whose reads fail"
+ctl _set/slow-org/Slow-Org/666; ctl _fail/slow-org
+"${K[@]}" -n $NS patch $CRD info-a --type merge -p '{"spec":{"org":"slow-org"}}' >/dev/null || ifail "INSTRUMENT FAILED: E10 patch"
+# recorded, not judged: the first seconds after the edit
+for s in 0 2 3 5; do sleep $s; echo "  after a further $s s: $(seen info-a)"; done 2>&1 | tee "$OUT/first-seconds.txt"
+got=$(notready info-a); sleep 200
+chk E10a "Ready while the new organization cannot be read is not True" "$(case "$(rdy info-a)" in True/*) echo True ;; *) echo not-True ;; esac)" not-True
+chk E10b "observedGeneration stays behind generation" "$(og info-a)" behind
+chk E10c "and the old values are still shown" "$(idl info-a)" '555/Other-Org'
+echo "  while failing: $(seen info-a)"
+ctl _ok/slow-org
+chk E10d "the organization answers: the new values" "$(wait_for idl info-a '666/Slow-Org' 600)" '666/Slow-Org'
+chk E10e "Ready" "$(wait_for rdy info-a $R 120)" $R
+chk E10f "observedGeneration equals generation again" "$(wait_for og info-a equal 60)" equal
 
 echo "== E8 delete"
 mkcr info-missing never-org
@@ -230,7 +256,7 @@ chk E8a "the Ready CR is gone" "$(gone info-a)" yes
 chk E8b "the CR for an unknown name is gone" "$(gone info-missing)" yes
 chk E8c "the CR whose reads fail is gone" "$(gone info-ghost)" yes
 sleep 20; ctl _marker/e8a; sleep 400; ctl _marker/e8b; getlog
-chk E8d "requests for the three names in the 400 s after" "$(win 'map(select(.p == "/orgs/other-org" or .p == "/orgs/never-org" or .p == "/orgs/ghost-org")) | length' e8a e8b)" 0
+chk E8d "requests for the three names in the 400 s after" "$(win 'map(select(.p == "/orgs/slow-org" or .p == "/orgs/other-org" or .p == "/orgs/never-org" or .p == "/orgs/ghost-org")) | length' e8a e8b)" 0
 
 echo "== E9 no write"
 getlog
