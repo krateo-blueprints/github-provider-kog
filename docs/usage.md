@@ -414,6 +414,42 @@ $ kubectl get repositories.github.krateo.io test-demo-destination -n krateo-syst
 > whose plural equals its singular (`automatedsecurityfixes`) is affected the same way. The
 > qualified plural resolves to exactly one resource on every oasgen release.
 
+### When the token can no longer see the repository
+
+GitHub answers `404` both for a repository that is gone and for a private one the token may not see. The controller reads
+every `404` on a `Repository` as "does not exist". This happens, for example, after the App installation is limited to
+selected repositories, or after a token is replaced by one with less access.
+
+Measured on oasgen-provider 1.18.0 and 1.24.0 with the same results (kind, fake GitHub, 2026-12-26):
+
+| Situation | What the controller does |
+|---|---|
+| Renamed at GitHub, still visible | Follows it: `status.name` changes, nothing is created |
+| Renamed at GitHub, then no longer visible | **Creates a second repository** named `spec.name` 0.1 s after the first `404`. The CR points at the new one with `Ready=True`, and stays there when the original is visible again |
+| Not renamed, no longer visible | Tries to create it and is refused with `422`: 6 attempts in about 32 s, again every 3 minutes, about 120 an hour per CR. `Ready=False`, reason `Creating`. Once visible again, the CR is `Ready` with the original repository |
+| Really deleted | Creates it again, without its earlier contents |
+| CR deleted while the repository is not visible | The CR is gone after about 2 s, and **the repository stays at GitHub** with no message |
+
+The second repository never has the original's contents. The original is not changed.
+
+To prevent the second repository, forbid creating once the CR is `Ready` for the first time:
+
+```yaml
+metadata:
+  annotations:
+    krateo.io/management-policy: "observe,update,delete"
+```
+
+With it, the controller sent no create in the case that otherwise makes a second repository (renamed, then no longer
+visible) and reported `Ready=False`, reason `CreateWithheldByPolicy`. While the repository is visible, updates still work. Do not set it on a new CR, because then the repository is never created.
+It also stops a deleted repository from being created again; remove the annotation if you want that. Deleting the CR
+still deletes the repository; add `krateo.io/deletion-policy: orphan` to keep it.
+
+Before you change what a token or an App installation may see, check which `Repository` CRs use it, and set the annotation
+on them first. If a second repository exists already, compare `status.id` with the original's id before you delete either one.
+A setting that creates once and never again is requested in
+[oasgen-provider#1408](https://github.com/krateo-platformops/oasgen-provider/issues/1408).
+
 ## Publishing a chart tree — not this chart's job
 
 Three kinds used to sit here: `GitRef`, `RepoContent` and `PullRequest`, composing a
