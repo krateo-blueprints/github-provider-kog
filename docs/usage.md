@@ -1339,6 +1339,44 @@ It needs no more than the chart's floor, oasgen-provider 1.14.0. The CI layer `o
 fake GitHub) checks the rows of the table, a changed id, and that no request but `GET` is ever sent
 ([oasgen-validation](./oasgen-validation.md)).
 
+#### `OrgPropertyInfo` — list the custom properties an organization defines
+
+An `OrgPropertyInfo` CR reads `GET /orgs/{org}/properties/schema` and writes into `status` how many custom properties the
+organization defines (`count`) and their names (`names`, in GitHub's order). An organization with none gives `count: 0` and
+`names: []`. Like `OrgInfo` it has one verb, `get`: nothing is written, and deleting the CR sends no request.
+
+**Not installed by default.** It needs **oasgen-provider 1.25.0 or later**, above the chart's floor, so it is rendered only when
+`kinds` names it, together with every other kind you use. An older oasgen-provider refuses its `RestDefinition`
+(`pagination can only be set for 'findby' actions`) and the install fails. The reason: GitHub answers with a bare list, and the
+controller reads one on a get only when the get declares `pagination`.
+
+```yaml
+apiVersion: github.krateo.io/v2022-11-28
+kind: OrgPropertyInfo
+metadata:
+  name: org-properties
+  namespace: krateo-system
+spec:
+  configurationRef:
+    name: github-blueprints-config
+  org: your-organization
+```
+
+The token needs the organization permission "Custom properties": read.
+
+**Read `status` only while the CR is `Ready=True`.** The last values stay after a read that fails:
+
+| GitHub answers | The CR shows | `count`, `names` |
+|---|---|---|
+| 200 | `Ready=True` | what GitHub returned at the last read |
+| 403, the token may not read this | `Ready=False`, reason `AuthorizationDenied` | the last values read |
+| 403 or 429, rate limit | not `Ready=True`; not `AuthorizationDenied` | the last values read |
+| 404 | `Ready=False`, reason `CreateNotDeclared` (here: not found) | the last values read; not set if never read |
+| an error such as 500 | `Ready=Unknown`, reason `ObserveFailed` | the last values read |
+
+**No field says when the last read was.** The `Observed` condition stays `True` after a later read fails, so it does not mean
+"read just now"; `Ready` does, as far as the last resync (3 minutes by default, longer while reads keep failing).
+
 ## Held Ready reasons (classified terminal)
 
 `CorrelationTokenMissing`, `SpecChangeNoUpdateVerb`, `SpecChangeOutsideCompareScope` and `CreateRefusedPersistently` are

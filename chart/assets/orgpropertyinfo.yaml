@@ -1,0 +1,56 @@
+openapi: 3.0.3
+info:
+  version: 2022-11-28
+  title: GitHub v3 REST API - Organization property definitions
+servers:
+  - url: https://api.github.com
+paths:
+  # READ ONLY. GitHub also defines PATCH (create or update definitions in a batch) on this path. It is
+  # not in this document and not a verb of the kind (hack/assert-oas-operations.py, EXCEPTIONS).
+  "/orgs/{org}/properties/schema":
+    get:
+      summary: Get all custom properties for an organization
+      operationId: orgs/custom-properties-for-repos-get-organization-definitions
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          # NOT GitHub's shape, on purpose. GitHub answers with a bare list of definitions. The
+          # RestDefinition's responseTransform turns it into this object, and oasgen takes the types
+          # of the status fields from this schema.
+          description: The list of definitions, after the responseTransform.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertySummary'
+        '403':
+          description: Forbidden
+        '404':
+          description: Resource not found
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+  parameters:
+    org:
+      name: org
+      in: path
+      required: true
+      description: The organization name. It is not case sensitive.
+      schema:
+        type: string
+  schemas:
+    PropertySummary:
+      type: object
+      properties:
+        count:
+          type: integer
+          description: How many custom properties the organization defines.
+        names:
+          type: array
+          description: The property names, in the order GitHub returns them.
+          items:
+            type: string
+security:
+  - accessToken: []

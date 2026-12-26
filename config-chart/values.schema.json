@@ -53,6 +53,7 @@
           "Milestone",
           "OrgInfo",
           "OrgMembership",
+          "OrgPropertyInfo",
           "OrgRuleset",
           "OrgWebhook",
           "PullRequest",

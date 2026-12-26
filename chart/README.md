@@ -59,7 +59,7 @@ spec:
 
 | Value | Default | Meaning |
 |---|---|---|
-| `kinds` | empty = all 35 | which kinds to add; each one runs one controller pod |
+| `kinds` | empty = all 35 | which kinds to add; each one runs one controller pod. `OrgPropertyInfo` (read only: the names of an organization's custom properties) is one more that only a list naming it adds, and it needs oasgen-provider 1.25.0 or later |
 | `githubBaseUrl` | empty = github.com | API address of a GitHub Enterprise instance |
 | `resourceGroup` | `github.krateo.io` | API group of the kinds |
 | `checkExistingInstallation` | `true` | refuse to install a kind that another installation already owns; `false` only for an account that may not read CRDs and RestDefinitions |

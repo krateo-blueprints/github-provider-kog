@@ -1,0 +1,49 @@
+{{- if include "github-provider-kog.kindEnabled" (list . "OrgPropertyInfo") -}}
+apiVersion: ogen.krateo.io/v1alpha1
+kind: RestDefinition
+metadata:
+  name: {{ .Release.Name }}-orgpropertyinfo
+  namespace: {{ .Release.Namespace }}
+spec:
+  {{- include "github-provider-kog.serverURL" . | nindent 2 }}
+  oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-orgpropertyinfo/orgpropertyinfo.yaml
+  resourceGroup: {{ .Values.resourceGroup }}
+  resource:
+    kind: OrgPropertyInfo
+    identifiers: []
+    additionalStatusFields:
+      - count
+      - names
+    configurationFields: []
+    # One verb, get, as in OrgInfo: nothing is ever written.
+    #
+    # NEEDS oasgen-provider >= 1.25.0, above the chart's floor, which is why the kind is opt-in
+    # (_helpers.tpl). GitHub answers with a BARE LIST, and the controller reads a bare list on a get
+    # only when the get declares pagination (a "collecting get", oasgen-provider#1379): the items are
+    # put under itemsPath, and responseTransform then runs on that object. Without it every read fails
+    # with "body is not an object". Below 1.25.0 the RestDefinition is refused.
+    #
+    # GitHub does not page this list. The pagination block is how the list is turned into an object:
+    # with no Link header the first page is the last one. An empty list gives count 0 and names [].
+    verbsDescription:
+      - action: get
+        method: GET
+        path: /orgs/{org}/properties/schema
+        itemsPath: .definitions
+        pagination:
+          type: pageNumber
+          pageNumber:
+            request:
+              pageIn: query
+              pagePath: page
+              startPage: 1
+            response:
+              header:
+                name: Link
+                matches: 'rel="next"'
+                absentMeans: lastPage
+            maxPages: 5
+        responseTransform:
+          inline: |
+            {count: (.definitions | length), names: [.definitions[].property_name]}
+{{- end }}

@@ -83,6 +83,7 @@ chart/templates/rd-repodeployment.yaml + chart/assets/repodeployment.yaml: RepoD
 chart/templates/rd-repocontent.yaml + chart/assets/repocontent.yaml: RepoContent — commit a file into a repo via an idempotent PUT (create-or-update); a branch→?ref fieldMapping plus responseTransforms on get/create/update bring it back natively, status.sha auto-populates the update body (so no 422-retry), and the %252F double-escape that broke observe on a builder/x branch is fixed upstream; default fullSpec
 # lookups (read only):
 chart/templates/rd-orginfo.yaml + chart/assets/orginfo.yaml: OrgInfo — GET /orgs/{org} only; status id and login; no create, update or delete verb, so nothing is written to GitHub and deleting the CR sends nothing
+chart/templates/rd-orgpropertyinfo.yaml + chart/assets/orgpropertyinfo.yaml: OrgPropertyInfo (opt-in, oasgen-provider >= 1.25.0) — GET /orgs/{org}/properties/schema only; status count and names, from GitHub's bare list
 # governance:
 chart/templates/rd-customproperty.yaml + chart/assets/customproperty.yaml: CustomProperty — org custom-property schema; PUT upserts on the same URL GET/DELETE use, so create and update are one call and updatable covers the whole settable surface
 chart/templates/rd-codesecurityconfig.yaml + chart/assets/codesecurityconfig.yaml: CodeSecurityConfig — org code-security configuration; named CodeSecurityConfig on purpose, so the generated auth kind is CodeSecurityConfigConfiguration rather than a doubled …ConfigurationConfiguration; compareScope updatable

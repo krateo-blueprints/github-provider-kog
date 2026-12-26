@@ -14,6 +14,7 @@ declarations is an error too, since a check that looked at nothing proves nothin
 Adapted from krateo-blueprints/krateo-arubacloud-provider-kog scripts/validate.py (#56).
 Usage: assert-status-fields.py <repo root>
 """
+import json
 import os
 import shutil
 import subprocess
@@ -34,7 +35,9 @@ with tempfile.TemporaryDirectory() as tmp:
     text = open(meta).read().replace("CHART_VERSION", "0.0.0").replace("APP_VERSION", "0.0.0")
     open(meta, "w").write(text)
     rendered = subprocess.run(
-        ["helm", "template", "x", chart, "-n", NAMESPACE],
+        ["helm", "template", "x", chart, "-n", NAMESPACE,
+         # every kind, the opt-in ones included
+         "--set", "kinds={%s}" % ",".join(json.load(open(os.path.join(chart, "values.schema.json")))["properties"]["kinds"]["items"]["enum"])],
         check=True,
         capture_output=True,
         text=True,

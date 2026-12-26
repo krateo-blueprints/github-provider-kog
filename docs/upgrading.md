@@ -29,6 +29,10 @@ It is purely additive: one more `RestDefinition` and ConfigMap, so one more cont
 `OrgInfoConfiguration` kind that oasgen-provider generates. There is no floor change, and nothing that exists is changed. A
 release that sets `kinds` explicitly renders `OrgInfo` only if you add it to the list.
 
+The same release adds `OrgPropertyInfo` ([usage](./usage.md#orgpropertyinfo--list-the-custom-properties-an-organization-defines)), which is **not** rendered unless `kinds` names it, because it needs
+oasgen-provider 1.25.0 or later. To add it, list it together with every other kind you use: a non-empty `kinds` renders only what
+it names. Upgrade oasgen-provider first; an older one refuses its `RestDefinition` and the install fails.
+
 ## Upgrading to the release after 0.27.2: one installation per kind and cluster
 
 The main chart gains the value `checkExistingInstallation` (default `true`) and refuses to render when another live installation

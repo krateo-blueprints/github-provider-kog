@@ -40,7 +40,7 @@ itself.
 | **CI/CD** | `ActionsVariableRepo`, `ActionsVariableOrg`, `EnvironmentVariable`, `RunnerGroup`, `DeploymentBranchPolicy`, `Workflow` |
 | **Work tracking** | `Label`, `Milestone`, `Issue`, `PullRequest`, `Release`, `RepoDeployment`, `RepoContent` |
 | **Governance** | `CustomProperty`, `RepoCustomPropertyValue`, `RepoTopics`, `CodeSecurityConfig`, `AutomatedSecurityFixes` |
-| **Lookups** (read only) | `OrgInfo` |
+| **Lookups** (read only) | `OrgInfo`; `OrgPropertyInfo` (opt-in, not among the 35) |
 
 Four facts hold across the whole set:
 

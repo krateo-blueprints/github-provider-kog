@@ -76,6 +76,7 @@ item path. One kind, `OrgInfo`, only reads and is listed by its get endpoint.
 | Kind | GitHub API | Purpose |
 |------|-----------|---------|
 | `OrgInfo` | `GET /orgs/{org}` | look up an organization's numeric id; never writes, and deleting the CR sends nothing |
+| `OrgPropertyInfo` (opt-in, oasgen-provider 1.25.0 or later) | `GET /orgs/{org}/properties/schema` | how many custom properties an organization defines, and their names; never writes |
 
 The per-kind verbs, identifiers and `compareScope` are in
 [docs/configuration.md](docs/configuration.md); the reasoning behind each choice is in the
@@ -147,7 +148,7 @@ $ helm upgrade --install github-provider-kog ./chart --namespace krateo-system
 
 ## Configure
 
-The chart surface is four values: `kinds`, which picks the kinds to render (default all 35, each one a controller pod), `githubBaseUrl` (GitHub Enterprise; empty means github.com), `resourceGroup` (default `github.krateo.io`) — the API
+The chart surface is four values: `kinds`, which picks the kinds to render (default all 35, each one a controller pod; `OrgPropertyInfo` is one more, rendered only when named, and needs oasgen-provider 1.25.0), `githubBaseUrl` (GitHub Enterprise; empty means github.com), `resourceGroup` (default `github.krateo.io`) — the API
 group the generated CRDs land under — and `checkExistingInstallation` (default `true`, see below). Everything else is fixed mapping in `chart/assets/`
 and `chart/templates/`.
 
