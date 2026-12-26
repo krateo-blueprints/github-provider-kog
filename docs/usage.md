@@ -418,7 +418,7 @@ $ kubectl get repositories.github.krateo.io test-demo-destination -n krateo-syst
 
 GitHub answers `404` both for a repository that is gone and for a private one the token may not see. The controller reads
 every `404` on a `Repository` as "does not exist". This happens, for example, after the App installation is limited to
-selected repositories, after a token is replaced by one with less access, or after the repository is moved away.
+selected repositories, or after a token is replaced by one with less access.
 
 Measured on oasgen-provider 1.18.0 and 1.24.0 with the same results (kind, fake GitHub, 2026-12-26):
 
@@ -440,8 +440,8 @@ metadata:
     krateo.io/management-policy: "observe,update,delete"
 ```
 
-With it, the controller sent no create in any of these situations and reported `Ready=False`, reason
-`CreateWithheldByPolicy`; updates still work. Do not set it on a new CR, because then the repository is never created.
+With it, the controller sent no create in the case that otherwise makes a second repository (renamed, then no longer
+visible) and reported `Ready=False`, reason `CreateWithheldByPolicy`. While the repository is visible, updates still work. Do not set it on a new CR, because then the repository is never created.
 It also stops a deleted repository from being created again; remove the annotation if you want that. Deleting the CR
 still deletes the repository; add `krateo.io/deletion-policy: orphan` to keep it.
 
