@@ -11,6 +11,11 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-26 — a repository that already exists
+
+The usage guide says that a `Repository` CR takes over a repository of the same name, that deleting the CR then deletes it, and how to
+look first with `observe`. Measured on oasgen-provider 1.24.0. No change to what the chart renders.
+
 ## 2026-12-26 — a repository the token can no longer see
 
 The usage guide describes what happens when GitHub answers `404` for a repository that still exists: a second repository can be created

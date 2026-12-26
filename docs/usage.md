@@ -414,6 +414,36 @@ $ kubectl get repositories.github.krateo.io test-demo-destination -n krateo-syst
 > whose plural equals its singular (`automatedsecurityfixes`) is affected the same way. The
 > qualified plural resolves to exactly one resource on every oasgen release.
 
+### When the repository already exists
+
+A `Repository` CR finds its repository by organization and name only. If one is already there, the CR takes it over. No
+condition says so. The only sign is that the annotation `krateo.io/external-create-succeeded` is missing: a CR
+that created its repository has it.
+
+Measured on oasgen-provider 1.24.0 (kind, fake GitHub, one run, 2026-12-26):
+
+| Situation | What the controller does |
+|---|---|
+| New CR, the repository exists | Creates nothing, writes the settings of the CR over the existing ones, and reports `Ready=True`. The contents stay |
+| That CR is deleted | **Deletes the repository**, although the CR never created it |
+| Two CRs for the same repository, in two namespaces | They overwrite each other's settings again and again: 7 writes in about 10 minutes |
+| One of those two CRs is deleted | **Deletes the repository with its contents.** The other CR then creates a new one without them, and reports `Ready=True` |
+
+To look before you take one over, create the CR with both annotations:
+
+```yaml
+metadata:
+  annotations:
+    krateo.io/management-policy: observe
+    krateo.io/deletion-policy: orphan
+```
+
+With `observe`, the controller wrote nothing, and `status.full_name` and `status.id` named the repository it found.
+`Ready` can be `False` there, because the settings differ. Remove `management-policy` when you want the CR to manage
+the repository, and keep `orphan` if deleting the CR must not delete it. Use one CR per repository in the whole cluster.
+There is no setting yet that refuses to take over an existing repository. For kinds whose create call overwrites, it is
+requested in [oasgen-provider#1402](https://github.com/krateo-platformops/oasgen-provider/issues/1402).
+
 ### When the token can no longer see the repository
 
 GitHub answers `404` both for a repository that is gone and for a private one the token may not see. The controller reads
