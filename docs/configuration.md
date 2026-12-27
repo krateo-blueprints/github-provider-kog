@@ -389,8 +389,10 @@ the wrong version was copied from here into other kinds.
 fields, derived from the OAS rather than declared by hand: `description`, `homepage`,
 `has_issues`, `has_wiki` and `has_projects`. The `PATCH` body also carries `default_branch`
 and `archived`, but the spec body comes from the create verb alone, so those two are not
-spec fields and are never compared or sent. It requires an update verb, which `Repository`
-has.
+spec fields and are never compared, and neither can cause an update. When something else does,
+the `PATCH` carries the `default_branch` the controller read in the same pass
+([usage](./usage.md#when-the-repository-already-exists)). `updatable` requires an update verb, which
+`Repository` has.
 
 Three fields are create-only because GitHub simply never echoes them — `auto_init`,
 `gitignore_template`, `license_template`. The comparison skips a spec key the response does
