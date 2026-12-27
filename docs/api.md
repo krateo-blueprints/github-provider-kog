@@ -217,7 +217,9 @@ Drift is compared with `compareScope: updatable`, not the default `fullSpec`: th
 the `PATCH` body can express *and* the spec carries are compared, which is `description`,
 `homepage`, `has_issues`, `has_wiki` and `has_projects`. Edit one of those on an applied
 CR and it is pushed to GitHub. `default_branch` and `archived` are in the `PATCH` body but
-not the create body, so they are not spec fields (above) and cannot be set from the CR.
+not the create body, so they are not spec fields (above) and cannot be set from the CR. A `PATCH`
+sends back the `default_branch` just read, because a body field the spec does not set is filled from
+the status field of the same name.
 
 **`private` and `visibility` are not in that set, deliberately.** They are create-body
 fields the `PATCH` body omits, so they are honoured when the repository is created and

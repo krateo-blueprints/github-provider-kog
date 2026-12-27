@@ -429,6 +429,12 @@ Measured on oasgen-provider 1.24.0 (kind, fake GitHub, one run, 2026-12-26):
 | Two CRs for the same repository, in two namespaces | They overwrite each other's settings again and again: 7 writes in about 10 minutes |
 | One of those two CRs is deleted | **Deletes the repository with its contents.** The other CR then creates a new one without them, and reports `Ready=True` |
 
+Visibility is never changed on an existing repository: a CR that says `private` for a public repository leaves it public and
+still reports `Ready=True`. The default branch stays too, although the `PATCH` names it: the controller sends back the one it has
+just read. A default branch changed on GitHub was not set back in 10 minutes, and the next `PATCH` carried the new one. A change
+that falls between the read and the write of one pass was not tested. Measured on oasgen-provider 1.22.0 (kind, fake GitHub, one
+run, 2026-12-27).
+
 To look before you take one over, create the CR with both annotations:
 
 ```yaml
@@ -441,8 +447,9 @@ metadata:
 With `observe`, the controller wrote nothing, and `status.full_name` and `status.id` named the repository it found.
 `Ready` can be `False` there, because the settings differ. Remove `management-policy` when you want the CR to manage
 the repository, and keep `orphan` if deleting the CR must not delete it. Use one CR per repository in the whole cluster.
-There is no setting yet that refuses to take over an existing repository. For kinds whose create call overwrites, it is
-requested in [oasgen-provider#1402](https://github.com/krateo-platformops/oasgen-provider/issues/1402).
+There is no setting yet that refuses to take over an existing repository. It is requested in
+[oasgen-provider#1417](https://github.com/krateo-platformops/oasgen-provider/issues/1417), and for kinds whose create call
+overwrites in [oasgen-provider#1402](https://github.com/krateo-platformops/oasgen-provider/issues/1402).
 
 ### When the token can no longer see the repository
 

@@ -11,6 +11,11 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-27 — what an update of an existing repository sends
+
+The configuration page said that `default_branch` is never sent. It is: an update carries the value just read, so it changes nothing.
+The usage guide now says so, and that visibility stays as it is. Measured on oasgen-provider 1.22.0. No change to what the chart renders.
+
 ## 2026-12-26 — `OrgInfo`, a read-only lookup (not released)
 
 New kind `OrgInfo`: it reads `GET /orgs/{org}` and writes the organization's numeric id and name into `status`. It has no
