@@ -1,0 +1,28 @@
+# The custom property definitions of one organization: how many, and their names. This kind only reads.
+#
+# NOT rendered by default, and it needs oasgen-provider 1.25.0 or later: add OrgPropertyInfo to the
+# chart's `kinds` (together with every other kind you use; a non-empty list renders only what it names).
+#
+# status.count and status.names hold the last successful read. Trust them only while the CR is Ready.
+apiVersion: github.krateo.io/v1alpha1
+kind: OrgPropertyInfoConfiguration
+metadata:
+  name: github-blueprints-config
+  namespace: krateo-system
+spec:
+  authentication:
+    bearer:
+      tokenRef:
+        name: gh-token
+        namespace: krateo-system
+        key: token
+---
+apiVersion: github.krateo.io/v2022-11-28
+kind: OrgPropertyInfo
+metadata:
+  name: test-demo-org-properties
+  namespace: krateo-system
+spec:
+  configurationRef:
+    name: github-blueprints-config
+  org: your-organization

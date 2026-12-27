@@ -7,11 +7,15 @@
   EMPTY MEANS ALL, on purpose. `.Values.kinds` could default to the 35 names, but the CDC stores
   defaults on the composition, so an install would keep that list forever and never render a kind
   added by a later chart.
+
+  $optIn lists the kinds that are rendered only when `kinds` names them: those that need an oasgen-provider above the chart's floor.
+  OrgPropertyInfo needs 1.25.0; rendered on an older one, its RestDefinition is refused and the whole install fails.
 */}}
 {{- define "github-provider-kog.kindEnabled" -}}
 {{- $root := index . 0 -}}
 {{- $kind := index . 1 -}}
-{{- if or (not $root.Values.kinds) (has $kind $root.Values.kinds) -}}true{{- end -}}
+{{- $optIn := list "OrgPropertyInfo" -}}
+{{- if or (has $kind $root.Values.kinds) (and (not $root.Values.kinds) (not (has $kind $optIn))) -}}true{{- end -}}
 {{- end -}}
 
 {{/*
@@ -29,7 +33,7 @@ serverURL: {{ . | quote }}
 {{/*
 The plural of each kind's CRD, as oasgen-provider names it (strings.ToLower(flect.Pluralize(Kind)) in plumbing's crdgen). A TABLE, not a
 rule: three of them surprise (actionsvariablerepoes, orginfoes, teamrepoes) and two stay as they are (repotopics, automatedsecurityfixes). Read from
-34 of the CRDs of a cluster on oasgen-provider 1.21.0; orginfoes follows from flect's rule for a word ending in o. hack/assert-one-copy.py checks that it lists exactly the kinds of the rd-*
+34 of the CRDs of a cluster on oasgen-provider 1.21.0; orginfoes and orgpropertyinfoes follow from flect's rule for a word ending in o. hack/assert-one-copy.py checks that it lists exactly the kinds of the rd-*
 templates and, in CI, that it equals the plurals oasgen-render generates. A new kind needs a line here.
 */}}
 {{- define "github-provider-kog.plurals" -}}
@@ -51,6 +55,7 @@ Label: labels
 Milestone: milestones
 OrgInfo: orginfoes
 OrgMembership: orgmemberships
+OrgPropertyInfo: orgpropertyinfoes
 OrgRuleset: orgrulesets
 OrgWebhook: orgwebhooks
 PullRequest: pullrequests

@@ -1,0 +1,11 @@
+{{- if include "github-provider-kog.kindEnabled" (list . "OrgPropertyInfo") -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-orgpropertyinfo
+  namespace: {{ .Release.Namespace }}
+data:
+  # NOT tpl-rendered: the asset is copied verbatim and contains no template action.
+  orgpropertyinfo.yaml: |
+{{ .Files.Get "assets/orgpropertyinfo.yaml" | indent 4 }}
+{{- end }}

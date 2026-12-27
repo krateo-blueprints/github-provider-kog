@@ -135,6 +135,7 @@ authoring one are written out in full below the tables.
 | kind | verbs | identifiers | `compareScope` | status |
 |---|---|---|---|---|
 | `OrgInfo` | get `GET /orgs/{org}` — **no create, update or delete verb** | *(none)* | default `fullSpec` | `id` (integer), `login` |
+| `OrgPropertyInfo` (opt-in) | get `GET /orgs/{org}/properties/schema` — **no create, update or delete verb** | *(none)* | default `fullSpec` | `count` (integer), `names` (list of strings) |
 
 **Governance** — org-level policy.
 
@@ -711,4 +712,5 @@ use:
 | `Repository` | repository **creation** in the organization — classic `repo` scope, or a fine-grained token with org **Administration: read & write** |
 | `Team`, `TeamMembership`, `TeamRepo`, `OrgMembership`, `OrgWebhook`, `OrgRuleset`, `ActionsVariableOrg`, `RunnerGroup`, `CustomProperty`, `CodeSecurityConfig` | organization admin rights (classic `admin:org`, or the equivalent fine-grained org permissions) |
 | `OrgInfo` | none beyond a valid token: it reads general information about any organization |
+| `OrgPropertyInfo` | organization permission "Custom properties": read |
 | the remaining repository-scoped kinds | repository administration on the target repository |

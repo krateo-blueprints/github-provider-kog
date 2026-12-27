@@ -47,7 +47,9 @@ def render_chart(root, sets=None):
         text = open(meta).read().replace("CHART_VERSION", "0.0.0").replace("APP_VERSION", "0.0.0")
         with open(meta, "w") as f:
             f.write(text)
-        args = ["helm", "template", "x", chart]
+        # every kind, the opt-in ones included: by name, because an empty `kinds` leaves those out
+        kinds = json.load(open(os.path.join(chart, "values.schema.json")))["properties"]["kinds"]["items"]["enum"]
+        args = ["helm", "template", "x", chart, "--set", "kinds={%s}" % ",".join(kinds)]
         for k, v in (sets or {}).items():
             args += ["--set", "%s=%s" % (k, v)]
         out = subprocess.run(args, check=True, capture_output=True, text=True).stdout

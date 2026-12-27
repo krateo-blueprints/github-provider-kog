@@ -31,11 +31,11 @@ jobs:
     name: validate (${{ matrix.layer }})
     runs-on: ubuntu-latest
     # crp waits out a real one-hour clock (about 70 minutes in all); topics and cpv hold fixed windows of about 40 to 65 minutes; the other layers take 16 to 36
-    timeout-minutes: ${{ matrix.layer == 'crp' && 130 || 90 }}
+    timeout-minutes: ${{ (matrix.layer == 'crp' || matrix.layer == 'orgpropertyinfo') && 130 || 90 }}
     strategy:
       fail-fast: false
       matrix:
-        layer: [f901, unans1019, rcverbs, ifv, pagelink, crp, topics, cpv, orginfo]
+        layer: [f901, unans1019, rcverbs, ifv, pagelink, crp, topics, cpv, orginfo, orgpropertyinfo]
     env:
       OASGEN_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.oasgen_version || '' }}
     steps:
@@ -62,6 +62,8 @@ jobs:
           PY
           )"
           [ -n "$floor" ] || { echo "could not read the floor from chart/Chart.yaml" >&2; exit 2; }
+          # this layer's kind is opt-in and needs more than the chart's floor
+          if [ "${{ matrix.layer }}" = orgpropertyinfo ]; then floor=1.25.0; fi
           echo "OASGEN_VERSION=$floor" >> "$GITHUB_ENV"
           echo "oasgen-provider version from the chart floor: $floor"
       - name: Check the oasgen-provider version

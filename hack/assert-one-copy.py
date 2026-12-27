@@ -7,7 +7,7 @@ The refusal reads the CRDs of the enabled kinds, so the table of their plural na
 in each branch. Nothing else notices when either is wrong: a wrong plural reads "no owner" and the check silently lets a second
 copy through.
 
-  1. the kind table lists exactly the kinds of the rd-* templates (35);
+  1. the kind table lists exactly the kinds of the rd-* templates (36);
   2. (with rendered.json from hack/render_crds.py) it equals the plurals oasgen-render generates, kind by kind;
   3. the decision on fake objects, each case as a verdict rendered by helm;
   4. each branch of the decision, mutated, must turn at least one case red (the cases are not vacuous);
@@ -56,18 +56,22 @@ for name in sorted(os.listdir(os.path.join(root, "chart/templates"))):
             kinds.add(m.group(1))
 if set(table) != kinds:
     fail("the kind table differs from the rd-* templates: %s" % sorted(set(table) ^ kinds))
-elif len(kinds) != 35:
-    fail("expected 35 kinds, found %d" % len(kinds))
+elif len(kinds) != 36:
+    fail("expected 36 kinds, found %d" % len(kinds))
 else:
-    ok("the kind table lists the 35 kinds of the rd-* templates")
+    ok("the kind table lists the 36 kinds of the rd-* templates")
 
 
 # ---- 2. the table against what oasgen generates
+# Kinds rendered only when `kinds` names them: hack/render_crds.py renders the default chart, so they are not in its output.
+OPT_IN = set(re.findall(r'"(\w+)"', re.search(r'\$optIn := list (.*?) -\}\}', helpers).group(1)))
+
+
 def compare_plurals(rendered):
     """kind -> plural of the CRDs oasgen-render produced, against the table. Returns a list of problems."""
     got = {c["spec"]["names"]["kind"]: c["spec"]["names"]["plural"] for c in rendered.get("crds") or []}
     problems = ["%s: the table says %s, oasgen generates %s" % (k, table[k], got[k]) for k in sorted(table) if k in got and got[k] != table[k]]
-    problems += ["%s: no CRD was rendered, the table cannot be checked" % k for k in sorted(table) if k not in got]
+    problems += ["%s: no CRD was rendered, the table cannot be checked" % k for k in sorted(table) if k not in got and k not in OPT_IN]
     return problems
 
 
@@ -78,7 +82,7 @@ if compare_plurals(synthetic):
 wrong = json.loads(json.dumps(synthetic))
 wrong["crds"][0]["spec"]["names"]["plural"] += "x"
 missing = json.loads(json.dumps(synthetic))
-missing["crds"].pop()
+missing["crds"] = [c for c in missing["crds"] if c["spec"]["names"]["kind"] != sorted(set(table) - OPT_IN)[0]]
 if not compare_plurals(wrong) or not compare_plurals(missing):
     fail("the plural comparison accepts a wrong plural or a missing kind")
 else:
@@ -91,7 +95,7 @@ if rendered_path:
         for p in problems:
             fail("plural: " + p)
     else:
-        ok("the table equals the plurals oasgen-render generates (%d kinds)" % len(table))
+        ok("the table equals the plurals oasgen-render generates (%d kinds)" % len(set(table) - OPT_IN))
 else:
     print("note: no rendered.json given, the table is not compared with oasgen-render here")
 

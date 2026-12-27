@@ -16,6 +16,10 @@ Curated history; release notes live in GitHub Releases.
 New kind `OrgInfo`: it reads `GET /orgs/{org}` and writes the organization's numeric id and name into `status`. It has no
 create, update or delete verb. No floor change. The CI layer `orginfo` checks its behaviour against a fake GitHub.
 
+Also new, and rendered only when `kinds` names it: `OrgPropertyInfo`, which reads how many custom properties an organization
+defines and their names. It needs oasgen-provider 1.25.0 or later (the first that reads a bare list on a get). CI layer
+`orgpropertyinfo`.
+
 ## 2026-12-26 — a repository that already exists
 
 The usage guide says that a `Repository` CR takes over a repository of the same name, that deleting the CR then deletes it, and how to

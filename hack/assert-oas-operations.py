@@ -36,6 +36,8 @@ EXCEPTIONS = {
     ("Collaborator", "GET", "/repos/{owner}/{repo}/collaborators/{login}"):
         "GitHub's check-collaborator returns 204/404 with no body, so it cannot fill status; "
         "the kind observes through findby on the collaborator list, which also carries role_name.",
+    ("OrgPropertyInfo", "PATCH", "/orgs/{org}/properties/schema"):
+        "OrgPropertyInfo only reads; definitions are written one by one through CustomProperty.",
     ("OrgInfo", "PATCH", "/orgs/{org}"):
         "OrgInfo only reads; it must not be able to change an organization's settings.",
     ("OrgInfo", "DELETE", "/orgs/{org}"):

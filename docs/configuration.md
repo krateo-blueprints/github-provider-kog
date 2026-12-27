@@ -20,7 +20,7 @@ The chart surface is deliberately tiny — four values. Everything else is fixed
 | key | default | effect |
 |---|---|---|
 | `resourceGroup` | `github.krateo.io` | the API group every generated CRD lands under — 35 resource kinds plus a `<Kind>Configuration` auth kind for each. Referenced by every RestDefinition's `spec.resourceGroup`. |
-| `kinds` | `[]` | which kinds to render, by Kind name. Empty renders all 35. |
+| `kinds` | `[]` | which kinds to render, by Kind name. Empty renders all 35. `OrgPropertyInfo` is not among them: it needs oasgen-provider 1.25.0 or later and is rendered only when named. |
 | `githubBaseUrl` | `""` | GitHub Enterprise API base URL; empty means github.com ([below](#github-enterprise-githubbaseurl)). |
 | `checkExistingInstallation` | `true` | refuse to render when another live installation already owns one of the enabled kinds ([below](#one-installation-per-kind-and-cluster)). `false` for an account that may not read CRDs and RestDefinitions. |
 | `global` | `{}` (object) | Helm global values, injected by the chart-inspector / when used as a subchart. |
@@ -110,7 +110,7 @@ cannot be rendered at all. The config chart therefore installs later, as its own
 | `configurationName` | `github-blueprints-config` | the name every object carries, and the name `builder-publish` references by default |
 | `secretName` | `git-provider-credentials` | the Secret holding the token, in the release namespace |
 | `secretKey` | `token` | the key in that Secret holding the token |
-| `kinds` | `[Repository, PullRequest]` | the Kind names to render a `<Kind>Configuration` for, one per entry, with the same metadata and spec; the same 35 names as the main chart's `kinds`, no duplicates, at least one |
+| `kinds` | `[Repository, PullRequest]` | the Kind names to render a `<Kind>Configuration` for, one per entry, with the same metadata and spec; the same names as the main chart's `kinds`, no duplicates, at least one |
 
 - **It holds no credential.** It names the Secret and never creates it. `git-provider`
   defaults to `basic` auth, so a Secret shared with it also needs a `username` key.
@@ -241,6 +241,7 @@ Three patterns recur across the set and are worth reading once:
 | `RepoTopics` | *(none)* | the repository is the key and lives in the path (`spec.owner` / `spec.repo`); the response holds only the topic list, a value and not an identity. GitHub has one write, `PUT` replacing the whole set, so create, update and delete are that `PUT` (delete sends `names: []`, through a `requestTransform`). `names` is the only compared field (`compareScope: updatable`) and is a **set**: GitHub chooses the order it returns (neither the `PUT` order nor always alphabetical), so the asset declares `uniqueItems: true` on scalar items, which oasgen reads from the update verb's body (`SetTypedArrayPaths`, present at 1.14.0 and 1.17.0) and crdgen turns into `x-kubernetes-list-type: set`; without it every resync would `PUT` again ([oasgen-provider#617](https://github.com/krateo-platformops/oasgen-provider/issues/617)). Absence is a `notFoundBody` on the `get` (`(.names | length) == 0`), because a repository with no topics answers 200 `{"names":[]}`. Admission refuses what GitHub would rewrite or refuse (`minItems: 1`, `maxItems: 20`, items matching `^[a-z0-9][a-z0-9-]{0,49}$`, no duplicates). No `default` anywhere. |
 | `CodeSecurityConfig` | `id` | `configuration_id` excluded, sourced from `status.id`. GitHub's update accepts everything its create does, so nothing here is create-only. |
 | `OrgInfo` | *(none)* | read only: one `get` verb, `org` in the path. `id` and `login` are status fields. No `create`, `update` or `delete` verb, so nothing is ever written to GitHub ([usage](./usage.md#orginfo--look-up-an-organizations-numeric-id)). |
+| `OrgPropertyInfo` (opt-in) | *(none)* | read only: one `get` verb, `org` in the path. `count` and `names` are status fields, made from GitHub's bare list by the get's `pagination`, `itemsPath` and `responseTransform` ([usage](./usage.md#orgpropertyinfo--list-the-custom-properties-an-organization-defines)). |
 | `AutomatedSecurityFixes` | *(none)* | a singleton sub-resource with no identity of its own: the repository is the key and lives in the path. A `notFoundBody` predicate reports `enabled == false` as absent — load-bearing, because a repository with the feature off answers **200**, not 404. `paused` is surfaced on status but excluded from the predicate. |
 
 **Repository creation**
@@ -258,7 +259,7 @@ Three patterns recur across the set and are worth reading once:
 | value | kinds | count |
 |---|---|---|
 | `updatable` | `Repository`, `UserRepository`, `Team`, `TeamRepo`, `TeamMembership`, `Collaborator`, `OrgMembership`, `RepoWebhook`, `OrgWebhook`, `Environment`, `RepoRuleset`, `OrgRuleset`, `BranchProtection`, `ActionsVariableRepo`, `ActionsVariableOrg`, `EnvironmentVariable`, `RunnerGroup`, `DeploymentBranchPolicy`, `Label`, `Milestone`, `Issue`, `PullRequest`, `Release`, `CustomProperty`, `RepoCustomPropertyValue`, `RepoTopics`, `CodeSecurityConfig` | 27 |
-| default `fullSpec` (unset) | `OrgInfo`, `Workflow`, `AutomatedSecurityFixes`, `RepoContent` | 4 |
+| default `fullSpec` (unset) | `OrgInfo`, `OrgPropertyInfo`, `Workflow`, `AutomatedSecurityFixes`, `RepoContent` | 5 |
 | `fullSpec` (set explicitly) | `Autolink` | 1 |
 | `identifiersAndStatus` | `DeployKey`, `RepoDeployment`, `GitRef` | 3 |
 
