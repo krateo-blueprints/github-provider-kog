@@ -1,8 +1,9 @@
 # github-provider-kog
 
-Manage GitHub from Kubernetes. This package adds 34 kinds in the group `github.krateo.io`: repositories,
+Manage GitHub from Kubernetes. This package adds 35 kinds in the group `github.krateo.io`: repositories,
 branches, files, pull requests, teams, members, webhooks, environments, rulesets, branch protection,
-Actions variables, custom properties and more. You write a resource, and GitHub is kept as you wrote it.
+Actions variables, custom properties and more. You write a resource, and GitHub is kept as you wrote it. One kind,
+`OrgInfo`, only reads: it looks up an organization's numeric id.
 
 It ships no image and no program of its own. It holds one `RestDefinition` and one trimmed OpenAPI document
 per kind. oasgen-provider turns each into a definition and one small controller.
@@ -58,7 +59,7 @@ spec:
 
 | Value | Default | Meaning |
 |---|---|---|
-| `kinds` | empty = all 34 | which kinds to add; each one runs one controller pod |
+| `kinds` | empty = all 35 | which kinds to add; each one runs one controller pod |
 | `githubBaseUrl` | empty = github.com | API address of a GitHub Enterprise instance |
 | `resourceGroup` | `github.krateo.io` | API group of the kinds |
 | `checkExistingInstallation` | `true` | refuse to install a kind that another installation already owns; `false` only for an account that may not read CRDs and RestDefinitions |

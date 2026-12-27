@@ -4,7 +4,7 @@
   Called as (list . "<Kind>") at the top of every rd-* and configmap-* template. The answer is
   "true" or empty, so it reads directly in an `if`.
 
-  EMPTY MEANS ALL, on purpose. `.Values.kinds` could default to the 34 names, but the CDC stores
+  EMPTY MEANS ALL, on purpose. `.Values.kinds` could default to the 35 names, but the CDC stores
   defaults on the composition, so an install would keep that list forever and never render a kind
   added by a later chart.
 */}}
@@ -28,8 +28,8 @@ serverURL: {{ . | quote }}
 
 {{/*
 The plural of each kind's CRD, as oasgen-provider names it (strings.ToLower(flect.Pluralize(Kind)) in plumbing's crdgen). A TABLE, not a
-rule: two of them surprise (actionsvariablerepoes, teamrepoes) and two stay as they are (repotopics, automatedsecurityfixes). Read from
-the 34 CRDs of a cluster on oasgen-provider 1.21.0. hack/assert-one-copy.py checks that it lists exactly the kinds of the rd-*
+rule: three of them surprise (actionsvariablerepoes, orginfoes, teamrepoes) and two stay as they are (repotopics, automatedsecurityfixes). Read from
+34 of the CRDs of a cluster on oasgen-provider 1.21.0; orginfoes follows from flect's rule for a word ending in o. hack/assert-one-copy.py checks that it lists exactly the kinds of the rd-*
 templates and, in CI, that it equals the plurals oasgen-render generates. A new kind needs a line here.
 */}}
 {{- define "github-provider-kog.plurals" -}}
@@ -49,6 +49,7 @@ GitRef: gitrefs
 Issue: issues
 Label: labels
 Milestone: milestones
+OrgInfo: orginfoes
 OrgMembership: orgmemberships
 OrgRuleset: orgrulesets
 OrgWebhook: orgwebhooks

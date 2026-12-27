@@ -1,7 +1,7 @@
 ---
 type: Configuration
 title: github-provider-kog — configuration
-description: The whole config surface — the chart values resourceGroup and kinds, the config chart that carries the publishing Configurations, the 34 RestDefinition mappings grouped by area, the compareScope tally and the reasoning behind each non-default choice, the native normalizations GitHub's REST inconsistencies demand, the OpenAPI ConfigMaps, and the invariants that must hold for a chart that ships no runtime component.
+description: The whole config surface — the chart values resourceGroup and kinds, the config chart that carries the publishing Configurations, the 35 RestDefinition mappings grouped by area, the compareScope tally and the reasoning behind each non-default choice, the native normalizations GitHub's REST inconsistencies demand, the OpenAPI ConfigMaps, and the invariants that must hold for a chart that ships no runtime component.
 resource: oci://ghcr.io/krateo-blueprints/charts/github-provider-kog
 tags: [krateo, values, restdefinition, oasgen-provider]
 timestamp: 2026-09-09T00:00:00Z
@@ -19,8 +19,8 @@ The chart surface is deliberately tiny — four values. Everything else is fixed
 
 | key | default | effect |
 |---|---|---|
-| `resourceGroup` | `github.krateo.io` | the API group every generated CRD lands under — 34 resource kinds plus a `<Kind>Configuration` auth kind for each. Referenced by every RestDefinition's `spec.resourceGroup`. |
-| `kinds` | `[]` | which kinds to render, by Kind name. Empty renders all 34. |
+| `resourceGroup` | `github.krateo.io` | the API group every generated CRD lands under — 35 resource kinds plus a `<Kind>Configuration` auth kind for each. Referenced by every RestDefinition's `spec.resourceGroup`. |
+| `kinds` | `[]` | which kinds to render, by Kind name. Empty renders all 35. |
 | `githubBaseUrl` | `""` | GitHub Enterprise API base URL; empty means github.com ([below](#github-enterprise-githubbaseurl)). |
 | `checkExistingInstallation` | `true` | refuse to render when another live installation already owns one of the enabled kinds ([below](#one-installation-per-kind-and-cluster)). `false` for an account that may not read CRDs and RestDefinitions. |
 | `global` | `{}` (object) | Helm global values, injected by the chart-inspector / when used as a subchart. |
@@ -54,7 +54,7 @@ closed rather than sending the Enterprise token to the public API. `hack/assert-
 - **Credentials** are unchanged: each kind's `<Kind>Configuration` points at a token Secret, which
   must hold a token for the Enterprise instance.
 - **API coverage follows the instance.** GitHub Enterprise Server versions lag github.com, and some
-  of the 34 kinds use endpoints an older GHES lacks; such a kind answers 404 there. Check the REST
+  of the 35 kinds use endpoints an older GHES lacks; such a kind answers 404 there. Check the REST
   documentation for your GHES version before enabling a kind.
 - **Setting it through the installer** needs the installer's component-values schema to declare
   `githubBaseUrl` first: an undeclared key there is pruned silently.
@@ -67,13 +67,13 @@ kind renders its RestDefinition and its OpenAPI ConfigMap, and an unknown name f
 schema:
 
 ```yaml
-kinds: [Repository, PullRequest]   # 2 controllers instead of 34
+kinds: [Repository, PullRequest]   # 2 controllers instead of 35
 ```
 
 As a Krateo component, set it on the composition's spec, for example through the installer's
 `componentValues.github-provider-kog.kinds`.
 
-- **Empty means all, and that is the default.** A default listing the 34 names would be
+- **Empty means all, and that is the default.** A default listing the 35 names would be
   stored on the composition, so an install would never render a kind added by a later chart.
 - **Builder publishing needs `Repository` and `PullRequest`.** They are the only
   `github.krateo.io` kinds `builder-publish` creates, and neither depends on another kind.
@@ -86,7 +86,7 @@ As a Krateo component, set it on the composition's spec, for example through the
 
 `chart/templates/once.yaml` renders nothing; it fails the render when a CustomResourceDefinition of an enabled kind names, in
 `krateo.io/owned-by-restdefinition`, an owner other than this release (`<namespace>/<release>-<kind>`) and that owner's RestDefinition
-still exists. It reads the CRDs by name from a table of the 34 plurals in `_helpers.tpl` (two are irregular: `actionsvariablerepoes`,
+still exists. It reads the CRDs by name from a table of the 35 plurals in `_helpers.tpl` (two are irregular: `actionsvariablerepoes`,
 `teamrepoes`), and lists RestDefinitions only when a foreign owner is named. `hack/assert-one-copy.py` (the `one-copy-per-cluster`
 lint job) checks the table against the rd-* templates and, in the `oas-adherence` job, against the plurals oasgen-render generates;
 it tests each branch of the decision on fake objects and proves, by mutation, that each branch matters. The refusal text is fixed:
@@ -110,7 +110,7 @@ cannot be rendered at all. The config chart therefore installs later, as its own
 | `configurationName` | `github-blueprints-config` | the name every object carries, and the name `builder-publish` references by default |
 | `secretName` | `git-provider-credentials` | the Secret holding the token, in the release namespace |
 | `secretKey` | `token` | the key in that Secret holding the token |
-| `kinds` | `[Repository, PullRequest]` | the Kind names to render a `<Kind>Configuration` for, one per entry, with the same metadata and spec; the same 34 names as the main chart's `kinds`, no duplicates, at least one |
+| `kinds` | `[Repository, PullRequest]` | the Kind names to render a `<Kind>Configuration` for, one per entry, with the same metadata and spec; the same 35 names as the main chart's `kinds`, no duplicates, at least one |
 
 - **It holds no credential.** It names the Secret and never creates it. `git-provider`
   defaults to `basic` auth, so a Secret shared with it also needs a `username` key.
@@ -146,7 +146,7 @@ kinds: [Repository, PullRequest, RepoCustomPropertyValue]
 
 Each `chart/templates/rd-<kind>.yaml` declares the API mapping oasgen-provider consumes;
 its in-file comments carry the reasoning behind every choice below. `configurationFields`
-is empty for all 34 — the token wiring comes from the oasgen-generated
+is empty for all 35 — the token wiring comes from the oasgen-generated
 `<Kind>Configuration` + `spec.configurationRef`, never from spec fields. The full
 per-kind verb, identifier, `compareScope` and status listing is in [api](./api.md); what
 follows is the mapping mechanics.
@@ -240,6 +240,7 @@ Three patterns recur across the set and are worth reading once:
 | `RepoCustomPropertyValue` | `property_name` | GitHub's body is a list (`{properties: [{property_name, value}]}`) and one CR holds one item, so create, update and delete share one `PATCH` and a `requestTransform` wraps the flat spec; delete sends `value: null`. GitHub's `value` is a string or an array, so the asset splits it into `value` (string) and `values` (array, `uniqueItems`, so oasgen compares it as a set), exactly one set by a CEL rule (needs oasgen-provider ≥ 1.8.4 to be enforced at admission). Observe is a findby over the unpaged `GET` array, matched by `property_name` with `identifierComparison: caseFold`; a `responseTransform` reshapes an array item into `values`. `absenceIsAuthoritative` is declared (both assertions measured); in released oasgen-provider it affects create recovery only, delete verification gains it with [oasgen-provider#1236](https://github.com/krateo-platformops/oasgen-provider/issues/1236). No `default` anywhere. |
 | `RepoTopics` | *(none)* | the repository is the key and lives in the path (`spec.owner` / `spec.repo`); the response holds only the topic list, a value and not an identity. GitHub has one write, `PUT` replacing the whole set, so create, update and delete are that `PUT` (delete sends `names: []`, through a `requestTransform`). `names` is the only compared field (`compareScope: updatable`) and is a **set**: GitHub chooses the order it returns (neither the `PUT` order nor always alphabetical), so the asset declares `uniqueItems: true` on scalar items, which oasgen reads from the update verb's body (`SetTypedArrayPaths`, present at 1.14.0 and 1.17.0) and crdgen turns into `x-kubernetes-list-type: set`; without it every resync would `PUT` again ([oasgen-provider#617](https://github.com/krateo-platformops/oasgen-provider/issues/617)). Absence is a `notFoundBody` on the `get` (`(.names | length) == 0`), because a repository with no topics answers 200 `{"names":[]}`. Admission refuses what GitHub would rewrite or refuse (`minItems: 1`, `maxItems: 20`, items matching `^[a-z0-9][a-z0-9-]{0,49}$`, no duplicates). No `default` anywhere. |
 | `CodeSecurityConfig` | `id` | `configuration_id` excluded, sourced from `status.id`. GitHub's update accepts everything its create does, so nothing here is create-only. |
+| `OrgInfo` | *(none)* | read only: one `get` verb, `org` in the path. `id` and `login` are status fields. No `create`, `update` or `delete` verb, so nothing is ever written to GitHub ([usage](./usage.md#orginfo--look-up-an-organizations-numeric-id)). |
 | `AutomatedSecurityFixes` | *(none)* | a singleton sub-resource with no identity of its own: the repository is the key and lives in the path. A `notFoundBody` predicate reports `enabled == false` as absent — load-bearing, because a repository with the feature off answers **200**, not 404. `paused` is surfaced on status but excluded from the predicate. |
 
 **Repository creation**
@@ -252,12 +253,12 @@ Three patterns recur across the set and are worth reading once:
 ### `compareScope` across the chart
 
 `compareScope` takes one of three values — `fullSpec` (the default),
-`identifiersAndStatus`, or `updatable`. Across the 34 kinds:
+`identifiersAndStatus`, or `updatable`. Across the 35 kinds:
 
 | value | kinds | count |
 |---|---|---|
 | `updatable` | `Repository`, `UserRepository`, `Team`, `TeamRepo`, `TeamMembership`, `Collaborator`, `OrgMembership`, `RepoWebhook`, `OrgWebhook`, `Environment`, `RepoRuleset`, `OrgRuleset`, `BranchProtection`, `ActionsVariableRepo`, `ActionsVariableOrg`, `EnvironmentVariable`, `RunnerGroup`, `DeploymentBranchPolicy`, `Label`, `Milestone`, `Issue`, `PullRequest`, `Release`, `CustomProperty`, `RepoCustomPropertyValue`, `RepoTopics`, `CodeSecurityConfig` | 27 |
-| default `fullSpec` (unset) | `Workflow`, `AutomatedSecurityFixes`, `RepoContent` | 3 |
+| default `fullSpec` (unset) | `OrgInfo`, `Workflow`, `AutomatedSecurityFixes`, `RepoContent` | 4 |
 | `fullSpec` (set explicitly) | `Autolink` | 1 |
 | `identifiersAndStatus` | `DeployKey`, `RepoDeployment`, `GitRef` | 3 |
 
@@ -323,6 +324,8 @@ budget. That is the case `updatable` exists for, and it splits the 24 kinds in t
 The kinds that are not `updatable` are not oversights; each carries the reason in
 its `rd-<kind>.yaml`:
 
+- **`OrgInfo`** only reads. Its one spec field, `org`, addresses the request, so `fullSpec` has nothing to report as
+  drift. `identifiersAndStatus` would be wrong here: it reports an edit of `spec.org` as a change that is never applied.
 - **`Workflow` and `AutomatedSecurityFixes`** have no update verb (enable/disable are the
   create and the delete, and a toggle has only on and off), so `updatable` is rejected at
   admission — with no update verb the updatable set is empty and nothing would ever be
@@ -563,7 +566,7 @@ receiver must also verify `repository.full_name` in the payload (and may pin the
 
 ### Normalization in the RestDefinition
 
-All 34 kinds are native: every verb goes straight to `api.github.com`, and where GitHub's
+All 35 kinds are native: every verb goes straight to `api.github.com`, and where GitHub's
 REST API needs normalizing, the RestDefinition expresses it rather than a hop through
 something the chart would have to run. The mechanisms, and where each is used:
 
@@ -586,7 +589,7 @@ would consume the key and `status.role_name` would silently never populate.
 ## The OpenAPI specs
 
 Each RestDefinition references a trimmed OpenAPI 3.0 spec (`chart/assets/<kind>.yaml`)
-carried as a ConfigMap (`chart/templates/configmap-<kind>.yaml`). All **34** ConfigMaps
+carried as a ConfigMap (`chart/templates/configmap-<kind>.yaml`). All **35** ConfigMaps
 are a plain `.Files.Get`: the assets contain no template action, so nothing is
 `tpl`-rendered and each spec is copied verbatim. No operation anywhere in the set
 overrides `servers` — every verb of every kind keeps `https://api.github.com`.
@@ -642,7 +645,7 @@ them contradict GitHub on purpose (`auto_init: true` on Repository and UserRepos
 
 ## No runtime component
 
-The chart renders 34 ConfigMaps and 34 RestDefinitions, and nothing else — no Deployment,
+The chart renders 35 ConfigMaps and 35 RestDefinitions, and nothing else — no Deployment,
 no Service, no image, no proxy, and no `_helpers.tpl` (it held only the two helpers the
 proxy needed). Installing the chart puts data in the cluster; the only workloads are the
 `rest-dynamic-controller` deployments oasgen-provider creates per kind.
@@ -680,7 +683,7 @@ What each did, and what a native return takes, is written down per kind:
   merged as #239), and the `compareScope: updatable` that 25 kinds declare does not exist
   below 0.23.0 — all still hold, now subsumed by 1.14.0.
 - **The chart stays free of a runtime component.** It renders one ConfigMap and one
-  RestDefinition per selected kind, 34 of each by default, and nothing else; every kind reaches `api.github.com` directly, no
+  RestDefinition per selected kind, 35 of each by default, and nothing else; every kind reaches `api.github.com` directly, no
   asset overrides `servers`, and every ConfigMap is a plain `.Files.Get` with nothing for
   `tpl` to resolve. A kind that needed a hop would reintroduce a Deployment, a Service and
   an image to release — which is why the kinds that could return natively (`PullRequest`
@@ -701,8 +704,8 @@ What each did, and what a native return takes, is written down per kind:
   paths and delete round-trip all confirmed against the real GitHub API.
 - **The token is provisioned out-of-band, and its rights are the union of the kinds in
   use.** The chart holds no credential; the portal write-path only references the
-  `<Kind>Configuration` CRs ([usage](./usage.md)). One PAT can drive all 34 kinds, and
-  `chart/samples/configurations.yaml` ships 33 of 34 Configuration CRs under a single name
+  `<Kind>Configuration` CRs ([usage](./usage.md)). One PAT can drive all 35 kinds, and
+  `chart/samples/configurations.yaml` ships 34 of 35 Configuration CRs under a single name
   (`UserRepository`'s has its own, since its repositories are created in the token's account)
   — but `Repository` needs repository creation in the org (classic `repo` scope, or a
   fine-grained token with org **Administration: read & write**), and the org-scoped kinds — `Team`, `TeamMembership`,

@@ -10,7 +10,7 @@
 
 # The kinds to render a Configuration for: one <Kind>Configuration per entry, with the same metadata
 # and spec. Use the same names as github-provider-kog's `kinds` (Repository, CustomProperty,
-# RepoCustomPropertyValue, ...); the allowed names are the 34 in that chart's values.schema.json.
+# RepoCustomPropertyValue, ...); the allowed names are the 35 in that chart's values.schema.json.
 # Every listed kind must also be rendered by github-provider-kog's `kinds` in the same cluster:
 # oasgen-provider generates a Configuration CRD only for served kinds, so a kind that is not served
 # has no <Kind>Configuration CRD and the render fails. The "install only after github-provider-kog

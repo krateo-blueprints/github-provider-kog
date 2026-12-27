@@ -22,6 +22,13 @@ is destroyed. But the new shape never takes until you perform the migration belo
 > compositions and the new kinds arriving owned (*the empty cluster*). Same ordering, same gates, same halt
 > triggers on both; the shape differences are called out inline.
 
+## Upgrading to the release after 0.28.1: the new kind `OrgInfo`
+
+One more kind, `OrgInfo`, which only reads an organization's numeric id ([usage](./usage.md#orginfo--look-up-an-organizations-numeric-id)).
+It is purely additive: one more `RestDefinition` and ConfigMap, so one more controller pod with the default `kinds`, and an
+`OrgInfoConfiguration` kind that oasgen-provider generates. There is no floor change, and nothing that exists is changed. A
+release that sets `kinds` explicitly renders `OrgInfo` only if you add it to the list.
+
 ## Upgrading to the release after 0.27.2: one installation per kind and cluster
 
 The main chart gains the value `checkExistingInstallation` (default `true`) and refuses to render when another live installation

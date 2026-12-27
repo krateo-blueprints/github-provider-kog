@@ -1,7 +1,7 @@
 ---
 type: API
 title: github-provider-kog — API
-description: The CRDs this component brings into the cluster — the 34 resource kinds under github.krateo.io, all of them native, grouped by area, with their paths, identifiers, status fields and compareScope, the oasgen-generated <Kind>Configuration kind each one gets, and the CompositionDefinition the core-provider CDC derives from values.schema.json.
+description: The CRDs this component brings into the cluster — the 35 resource kinds under github.krateo.io, all of them native, grouped by area, with their paths, identifiers, status fields and compareScope, the oasgen-generated <Kind>Configuration kind each one gets, and the CompositionDefinition the core-provider CDC derives from values.schema.json.
 resource: oci://ghcr.io/krateo-blueprints/charts/github-provider-kog
 tags: [krateo, crd, compositiondefinition, github, oasgen-provider]
 timestamp: 2026-09-09T00:00:00Z
@@ -39,7 +39,7 @@ typed by `values.schema.json`: `kinds`, `githubBaseUrl`, `resourceGroup` and `ch
 
 ## The generated `github.krateo.io` kinds
 
-oasgen-provider watches the **34** `RestDefinition`s and generates the CRDs below under
+oasgen-provider watches the **35** `RestDefinition`s and generates the CRDs below under
 `resourceGroup` (default `github.krateo.io`). The resource kinds are served at group version
 `v2022-11-28`, which oasgen takes from each OpenAPI spec's `info.version` (every file in
 `chart/assets/` sets `2022-11-28`); only the `<Kind>Configuration` kinds are `v1alpha1`. oasgen
@@ -51,14 +51,14 @@ holds its token wiring.
 `githubBaseUrl` sets for GitHub Enterprise ([configuration](./configuration.md)). 0.38.0 is where the `GitRef` pattern admission
 guard reaches the generated CRD ([#249](https://github.com/krateo-platformops/oasgen-provider/issues/249)/#250);
 `GitRef`'s create resolves its base sha with a `dependentLookups` chain that landed in
-0.36.0; the `compareScope: updatable` that 27 of 34 kinds declare needs ≥ 0.23.0, a
+0.36.0; the `compareScope: updatable` that 27 of 35 kinds declare needs ≥ 0.23.0, a
 floor now subsumed by 1.14.0 ([configuration](./configuration.md)).
 
-**All 34 kinds are native.** Every verb goes straight to `api.github.com`, and the
+**All 35 kinds are native.** Every verb goes straight to `api.github.com`, and the
 normalizations GitHub's REST inconsistencies demand are expressed in the RestDefinition
 itself (static query parameters and headers, `fieldMapping` aliases, request/response jq
 transforms, `dependentLookups`, `notFoundBody` predicates). The chart ships **no runtime
-component of its own**: it renders 34 ConfigMaps and 34 RestDefinitions and nothing else —
+component of its own**: it renders 35 ConfigMaps and 35 RestDefinitions and nothing else —
 no Deployment, no Service, no image, no proxy. The only workloads involved are the
 `rest-dynamic-controller` deployments oasgen-provider creates per kind.
 
@@ -79,7 +79,7 @@ kind did, and what its native restoration took, is recorded in
 
 One row per kind: the verbs and their paths, the `identifiers` the RestDefinition
 declares, the `compareScope`, and the `additionalStatusFields` that land under `status`.
-`configurationFields` is empty on all 34 — the token wiring comes from the
+`configurationFields` is empty on all 35 — the token wiring comes from the
 `<Kind>Configuration`, never from spec fields. The kinds with a trap worth reading before
 authoring one are written out in full below the tables.
 
@@ -129,6 +129,12 @@ authoring one are written out in full below the tables.
 | `Release` | create `POST /repos/{owner}/{repo}/releases`; get/update/delete `GET`/`PATCH`/`DELETE .../releases/{release_id}` | `id` | `updatable` | `node_id`, `html_url`, `upload_url`, `created_at` |
 | `RepoDeployment` | create `POST /repos/{owner}/{repo}/deployments`; get/delete `GET`/`DELETE .../deployments/{deployment_id}` — **no update verb** | `id` | `identifiersAndStatus` | `node_id`, `sha`, `url`, `statuses_url`, `original_environment`, `created_at` |
 | `RepoContent` | create/update `PUT /repos/{owner}/{repo}/contents/{path}`; get `GET` same path (`?ref` ← `spec.branch`); delete `DELETE` same path, **not working up to oasgen-provider 1.22.0**: the request goes out without the `sha`, `message` and `branch` GitHub requires, and the CR stays in deletion ([oasgen-provider#1377](https://github.com/krateo-platformops/oasgen-provider/issues/1377)). Annotate the CR `krateo.io/deletion-policy: orphan` before you delete it; the file then stays on GitHub | `path` | default `fullSpec` | `sha`, `html_url` |
+
+**Lookups** — read only.
+
+| kind | verbs | identifiers | `compareScope` | status |
+|---|---|---|---|---|
+| `OrgInfo` | get `GET /orgs/{org}` — **no create, update or delete verb** | *(none)* | default `fullSpec` | `id` (integer), `login` |
 
 **Governance** — org-level policy.
 
@@ -663,14 +669,14 @@ them. The `required_status_checks` `checks` (`app_id`) form is modelled too (abo
 
 ## The `<Kind>Configuration` kinds
 
-For each of the 34 resource kinds, oasgen generates a `<Kind>Configuration` CRD from the
+For each of the 35 resource kinds, oasgen generates a `<Kind>Configuration` CRD from the
 OpenAPI bearer `securityScheme` — `RepositoryConfiguration`, `TeamConfiguration`,
 `LabelConfiguration`, and so on. Each carries the token wiring a resource CR references
 via `spec.configurationRef.name`:
 
 ```yaml
 apiVersion: github.krateo.io/v1alpha1
-kind: RepositoryConfiguration   # one per resource kind — 34 in total
+kind: RepositoryConfiguration   # one per resource kind — 35 in total
 metadata:
   name: github-blueprints-config
   namespace: krateo-system
@@ -687,8 +693,8 @@ The generated name is the kind name plus `Configuration`, so `CodeSecurityConfig
 that, not `CodeSecurityConfiguration` — yields `CodeSecurityConfigConfiguration` rather
 than a doubled `…ConfigurationConfiguration`.
 
-All 34 may share a single name — the kind is implied by the resource that references it.
-That is why `chart/samples/configurations.yaml` ships 33 of 34 under the same
+All 35 may share a single name — the kind is implied by the resource that references it.
+That is why `chart/samples/configurations.yaml` ships 34 of 35 under the same
 `github-blueprints-config`, and why **one PAT can drive the whole chart** — except
 `UserRepository`, whose repositories are created in the token's own account, so its sample
 Configuration (`github-user-config`) carries the intended user's token instead. You only need
@@ -704,4 +710,5 @@ use:
 |---|---|
 | `Repository` | repository **creation** in the organization — classic `repo` scope, or a fine-grained token with org **Administration: read & write** |
 | `Team`, `TeamMembership`, `TeamRepo`, `OrgMembership`, `OrgWebhook`, `OrgRuleset`, `ActionsVariableOrg`, `RunnerGroup`, `CustomProperty`, `CodeSecurityConfig` | organization admin rights (classic `admin:org`, or the equivalent fine-grained org permissions) |
+| `OrgInfo` | none beyond a valid token: it reads general information about any organization |
 | the remaining repository-scoped kinds | repository administration on the target repository |

@@ -1,0 +1,18 @@
+# Look up an organization's numeric id. This kind only reads.
+#
+# status.id is GitHub's numeric id of the organization and status.login is its name as GitHub writes
+# it. Trust them only while the CR is Ready: after a failed or empty read they keep the last values.
+#
+# Deleting this CR sends nothing to GitHub.
+#
+# This is general information: GitHub answers it for any organization, so a filled status is no proof
+# that the token has any access to the organization.
+apiVersion: github.krateo.io/v2022-11-28
+kind: OrgInfo
+metadata:
+  name: test-demo-org-info
+  namespace: krateo-system
+spec:
+  configurationRef:
+    name: github-blueprints-config
+  org: your-organization
