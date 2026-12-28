@@ -22,7 +22,7 @@ is destroyed. But the new shape never takes until you perform the migration belo
 > compositions and the new kinds arriving owned (*the empty cluster*). Same ordering, same gates, same halt
 > triggers on both; the shape differences are called out inline.
 
-## Upgrading to the release after 0.28.1: the new kind `OrgInfo`
+## Upgrading to 0.29.0: the new kind `OrgInfo`
 
 One more kind, `OrgInfo`, which only reads an organization's numeric id ([usage](./usage.md#orginfo--look-up-an-organizations-numeric-id)).
 It is purely additive: one more `RestDefinition` and ConfigMap, so one more controller pod with the default `kinds`, and an
@@ -33,7 +33,7 @@ The same release adds `OrgPropertyInfo` ([usage](./usage.md#orgpropertyinfo--lis
 oasgen-provider 1.25.0 or later. To add it, list it together with every other kind you use: a non-empty `kinds` renders only what
 it names. Upgrade oasgen-provider first; an older one refuses its `RestDefinition` and the install fails.
 
-## Upgrading to the release after 0.27.2: one installation per kind and cluster
+## Upgrading to 0.28.0: one installation per kind and cluster
 
 The main chart gains the value `checkExistingInstallation` (default `true`) and refuses to render when another live installation
 already owns one of the kinds it renders ([usage](./usage.md#one-installation-per-kind-and-cluster)). **An installation that is the
@@ -46,7 +46,7 @@ the RestDefinitions are not written again. There is no floor change and nothing 
   CRDs. **Don't just delete the refused copy**: follow
   [these steps](./usage.md#removing-an-existing-refused-second-copy).
 
-## Upgrading to the next release: `RepoCustomPropertyValue` refuses names and values GitHub cannot store
+## Upgrading to 0.27.0: `RepoCustomPropertyValue` refuses names and values GitHub cannot store
 
 `RepoCustomPropertyValue` now carries GitHub's documented limits in its CRD (source: GitHub's documentation, "Managing custom
 properties for repositories in your organization"): `property_name` matches `^[A-Za-z0-9_$#-]+$` and is at most 75 characters;
