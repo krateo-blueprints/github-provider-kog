@@ -16,7 +16,7 @@ Curated history; release notes live in GitHub Releases.
 The configuration page said that `default_branch` is never sent. It is: an update carries the value just read, so it changes nothing.
 The usage guide now says so, and that visibility stays as it is. Measured on oasgen-provider 1.22.0. No change to what the chart renders.
 
-## 2026-12-26 — `OrgInfo`, a read-only lookup (not released)
+## 2026-12-26 — `OrgInfo`, a read-only lookup (0.29.0)
 
 New kind `OrgInfo`: it reads `GET /orgs/{org}` and writes the organization's numeric id and name into `status`. It has no
 create, update or delete verb. No floor change. The CI layer `orginfo` checks its behaviour against a fake GitHub.
@@ -41,7 +41,7 @@ The README names three more things that stay: one `...-controller-digest-key` Se
 Lease per kind, and one Lease per installed package and version. The usage guide says to remove a refused second copy before an update to oasgen-provider 1.23.0. No change to what the
 chart renders.
 
-## 2026-12-25 — one installation per kind and cluster (not released)
+## 2026-12-25 — one installation per kind and cluster (0.28.0)
 
 The main chart refuses to render when another live installation already owns one of the kinds it is asked to install, so a second
 copy creates nothing. Found by installing a second copy of 0.27.2 through Krateo: oasgen-provider refuses it kind by kind, the
