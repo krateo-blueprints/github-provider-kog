@@ -7,7 +7,7 @@ metadata:
 spec:
   {{- include "github-provider-kog.serverURL" . | nindent 2 }}
   oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-branchprotection/branchprotection.yaml
-  resourceGroup: {{ .Values.resourceGroup }}
+  resourceGroup: {{ .Values.resourceGroup | quote }}
   resource:
     kind: BranchProtection
     # A singleton sub-resource: no server-assigned id, the (owner, repo, branch) triple in the

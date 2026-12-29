@@ -7,7 +7,7 @@ metadata:
 spec:
   {{- include "github-provider-kog.serverURL" . | nindent 2 }}
   oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-environment/environment.yaml
-  resourceGroup: {{ .Values.resourceGroup }}
+  resourceGroup: {{ .Values.resourceGroup | quote }}
   resource:
     kind: Environment
     # `name` is the environment name as GitHub returns it — the response-side counterpart of the

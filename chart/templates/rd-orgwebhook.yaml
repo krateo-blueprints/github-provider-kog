@@ -7,7 +7,7 @@ metadata:
 spec:
   {{- include "github-provider-kog.serverURL" . | nindent 2 }}
   oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-orgwebhook/orgwebhook.yaml
-  resourceGroup: {{ .Values.resourceGroup }}
+  resourceGroup: {{ .Values.resourceGroup | quote }}
   resource:
     kind: OrgWebhook
     # GitHub assigns the hook id on create; `org` only scopes it. `id` is a property of the GET

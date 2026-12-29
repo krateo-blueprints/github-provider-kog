@@ -11,6 +11,11 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
+## 2026-12-29 — text fields are checked and quoted
+
+`resourceGroup`, `configurationName`, `secretName` and `secretKey` have a pattern in `values.schema.json`, and the templates of both charts
+quote them. A name that Kubernetes accepts works as before; any other is refused when the chart is rendered. The objects are the same.
+
 ## 2026-12-27 — what an update of an existing repository sends
 
 The configuration page said that `default_branch` is never sent. It is: an update carries the value just read, so it changes nothing.

@@ -7,7 +7,7 @@ metadata:
 spec:
   {{- include "github-provider-kog.serverURL" . | nindent 2 }}
   oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-repodeployment/repodeployment.yaml
-  resourceGroup: {{ .Values.resourceGroup }}
+  resourceGroup: {{ .Values.resourceGroup | quote }}
   resource:
     # Kind is RepoDeployment, NOT Deployment: a `Deployment` in any group generates the plural
     # `deployments`, which `apps/v1` already serves — oasgen-provider refuses to mint a CRD whose
