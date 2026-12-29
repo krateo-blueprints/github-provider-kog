@@ -400,7 +400,7 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-repocontent/repocontent.yaml
-  resourceGroup: {{ .Values.resourceGroup }}
+  resourceGroup: {{ .Values.resourceGroup | quote }}
   resource:
     kind: RepoContent
     identifiers:

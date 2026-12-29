@@ -7,7 +7,7 @@ metadata:
 spec:
   {{- include "github-provider-kog.serverURL" . | nindent 2 }}
   oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-orginfo/orginfo.yaml
-  resourceGroup: {{ .Values.resourceGroup }}
+  resourceGroup: {{ .Values.resourceGroup | quote }}
   resource:
     kind: OrgInfo
     # Empty: the organization name is the key and it is carried in the path (spec.org).

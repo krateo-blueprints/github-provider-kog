@@ -169,3 +169,6 @@ jobs:
           python-version: "3.12"
       - run: pip install pyyaml
       - run: python3 hack/assert-server-url.py .
+      # Every other text value too: quoted where a template writes it, with a pattern in the schema. A step here, not a new job:
+      # main's ruleset requires a fixed list of check names.
+      - run: python3 hack/assert-text-fields.py .

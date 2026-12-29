@@ -6,6 +6,8 @@
     "resourceGroup": {
       "type": "string",
       "default": "github.krateo.io",
+      "maxLength": 253,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
       "description": "The API group every generated CRD lands under: each resource kind plus a <Kind>Configuration auth kind for it."
     },
     "kinds": {

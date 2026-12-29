@@ -7,7 +7,7 @@ metadata:
 spec:
   {{- include "github-provider-kog.serverURL" . | nindent 2 }}
   oasPath: configmap://{{ .Release.Namespace }}/{{ .Release.Name }}-runnergroup/runnergroup.yaml
-  resourceGroup: {{ .Values.resourceGroup }}
+  resourceGroup: {{ .Values.resourceGroup | quote }}
   resource:
     kind: RunnerGroup
     # A runner group is addressed by the id GitHub assigns on create, not by its name, so `id`
