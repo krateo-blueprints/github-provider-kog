@@ -11,7 +11,7 @@ timestamp: 2026-09-15T00:00:00Z
 
 Curated history; release notes live in GitHub Releases.
 
-## 2026-12-29 — text fields are checked and quoted
+## 2026-12-29 — text fields are checked and quoted (0.29.1)
 
 `resourceGroup`, `configurationName`, `secretName` and `secretKey` have a pattern in `values.schema.json`, and the templates of both charts
 quote them. A name that Kubernetes accepts works as before; any other is refused when the chart is rendered. The objects are the same.
