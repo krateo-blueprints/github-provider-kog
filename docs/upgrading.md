@@ -22,6 +22,11 @@ is destroyed. But the new shape never takes until you perform the migration belo
 > compositions and the new kinds arriving owned (*the empty cluster*). Same ordering, same gates, same halt
 > triggers on both; the shape differences are called out inline.
 
+## Upgrading to 0.29.1: names are checked
+
+`resourceGroup`, `configurationName`, `secretName` and `secretKey` must be names that Kubernetes accepts; any other value is refused when the
+chart is rendered. With valid names there is nothing to do: the rendered objects are the same as in 0.29.0.
+
 ## Upgrading to 0.29.0: the new kind `OrgInfo`
 
 One more kind, `OrgInfo`, which only reads an organization's numeric id ([usage](./usage.md#orginfo--look-up-an-organizations-numeric-id)).
