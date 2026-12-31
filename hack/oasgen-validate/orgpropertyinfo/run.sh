@@ -5,7 +5,7 @@
 #
 # usage: run.sh <oasgen-provider version> --context kind-<name> [--root <repo root>] [--out <dir>]
 # NEEDS oasgen-provider >= 1.25.0. For an older version it says so in its RESULT line, runs nothing and exits 0.
-# Exit 0 only if every expectation passes; output ends with a RESULT line. Typical runtime about 75 minutes (estimate).
+# Exit 0 only if every expectation passes; output ends with a RESULT line. Typical runtime about 80 minutes (estimate).
 #
 # EXPECTATIONS
 #  P0     CONTROL for the version requirement: the CRDs of oasgen-provider 1.24.0 refuse the RestDefinition, naming pagination.
@@ -21,6 +21,9 @@
 #         list shown; when it answers, the new list, Ready and both generations equal. The first seconds are printed, not judged.
 #         (P2 also checks that observedGeneration equals generation once the list arrived.)
 #  P8     delete: the CR is gone within 120 s and is not read in the 400 s after.
+#  P11    (runs last) a list in two pages whose rows hold whole numbers, also in a nested object. From 1.26.0: Ready=True, the names
+#         of both pages, no restart of the controller. CONTROL below 1.26.0, where such a row ends the controller: its log has the
+#         panic, so this step can tell the two apart. GitHub's own rows hold no numbers and come in one page.
 #  P9     no request but GET reached the fake. CONTROL: a DELETE and a POST sent by the run itself are in the log.
 set -uo pipefail
 # has: grep that reads ALL input. 'grep -q' exits on the first match, the writer gets SIGPIPE and under pipefail the
@@ -265,6 +268,26 @@ for m in ("DELETE","POST"):
     except urllib.error.HTTPError: pass' || ifail "INSTRUMENT FAILED: the control writes were not sent"
 getlog
 chk P9b "CONTROL: the run's own DELETE and POST are recorded" "$(jq -sr '[.[]|select(.m != "GET" and .p == "/probe-write")|.m]|sort|join(",")' "$FL")" DELETE,POST
+echo "== P11 two pages, whole numbers in the rows"
+DEP=deploy/$RDN-controller
+panics(){ { "${K[@]}" -n $NS logs $DEP --tail=-1; "${K[@]}" -n $NS logs $DEP --tail=-1 --previous; } 2>/dev/null > "$OUT/controller-p11.log"; /usr/bin/grep -c 'cannot deep copy int' "$OUT/controller-p11.log" || true; }
+restarts(){ "${K[@]}" -n $NS get pods -o json | jq -r --arg p "$RDN-controller-" '[.items[]|select(.metadata.name|startswith($p))|.status.containerStatuses[]?.restartCount]|if length==0 then "no pod" else add end'; }
+ctl _set/paged-org/p1,p2,p3; ctl _pages/paged-org/2
+chk P11a "CONTROL: the fake's second page has a number in the row and in its nested object" "$(fx wget -q -T 5 -O - 'http://127.0.0.1:8080/orgs/paged-org/properties/schema?page=2' | jq -c 'map([.id, .source.position])')" '[[1002,2]]'
+before=$(restarts); ctl _marker/p11a; mkcr info-paged paged-org
+if [ "$(printf '%s\n' 1.26.0 "${VER%%-*}" | sort -V | head -n 1)" = 1.26.0 ]; then
+  chk P11b "Ready" "$(wait_for rdy info-paged $R 600)" $R
+  chk P11c "count and names of both pages" "$(val info-paged)" '3 ["p1","p2","p3"]'
+  sleep 200; ctl _marker/p11b; getlog
+  atleast P11d "reads of page 2, over more than one resync" "$(win 'map(select(.p | test("^/orgs/paged-org/.*[?&]page=2(&|$)"))) | length' p11a p11b)" 2
+  chk P11e "still Ready" "$(rdy info-paged)" $R
+  chk P11f "restarts of the controller during this step" "$(restarts)" "$before"
+  chk P11g "panics in its log" "$(panics)" 0
+else
+  end=$(( $(date +%s) + 420 )); n=0; while [ "$(date +%s)" -lt "$end" ]; do n=$(panics); [ "$n" -gt 0 ] && break; sleep 10; done
+  atleast P11b "CONTROL: below 1.26.0 the controller panics on such a row" "$n" 1
+  echo "  seen: ready $(rdy info-paged), restarts $before -> $(restarts)"; /usr/bin/grep -m 2 'cannot deep copy int' "$OUT/controller-p11.log" | cut -c1-300
+fi
 echo "outputs in $OUT"
 
 # ---- verdict: every EXPECT line must be PASS and no instrument may have failed
